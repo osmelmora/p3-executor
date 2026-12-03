@@ -93,8 +93,6 @@ export interface Part {
   readonly skill: string;
   readonly file: string;
   readonly text: string;
-  /** Material the child judges, such as a skill reflect proposes to edit. Never instructions it follows. */
-  readonly data?: true;
 }
 
 export interface Brief {
@@ -125,7 +123,7 @@ export const auditBrief = (brief: Brief, skills: Skills): Audit => {
   const unavailableReads: string[] = [];
   const texts = [
     { owner: "", text: brief.parentWritten },
-    ...brief.parts.filter((part) => part.data !== true).map((part) => ({ owner: part.skill, text: part.text })),
+    ...brief.parts.map((part) => ({ owner: part.skill, text: part.text })),
   ];
   for (const { owner, text } of texts) {
     for (const ref of references(text, owner, skills)) {
@@ -184,7 +182,6 @@ const template = (skills: Skills, skill: string, file: string): Part => ({
   text: templateBody(fileText(skills, skill, file)),
 });
 
-/** The briefs a parent sends: one realistic code worker, and every template path in the bundle. */
 export const walkthroughBriefs = (skills: Skills): Brief[] => {
   const owned = parentOwned(skills);
   const workerRules = attach(skills, "p3-mode", "worker.md", "operator rules (p3-mode Skill delivery)");
@@ -224,7 +221,7 @@ export const walkthroughBriefs = (skills: Skills): Brief[] => {
     },
   ];
   for (const brief of briefs) {
-    const leaked = brief.parts.filter((part) => part.data !== true && owned.has(part.skill) && part.file === "SKILL.md");
+    const leaked = brief.parts.filter((part) => owned.has(part.skill) && part.file === "SKILL.md");
     if (leaked.length > 0) throw new Error(`${brief.id} pastes a parent-owned skill: ${leaked.map(partId).join(", ")}`);
   }
   return briefs;

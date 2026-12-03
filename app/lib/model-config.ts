@@ -15,18 +15,6 @@ export const roleKinds = {
   "interrogate reviewers": "panel",
 } as const satisfies Record<string, "single" | "panel">;
 
-/** Roles upstream removed after v1 documents shipped; ignored on read so existing stores keep loading. */
-const retiredRoles: ReadonlySet<string> = new Set([
-  "hardest tasks",
-  "how explorer",
-  "how explainer",
-  "why investigators",
-  "why synthesizer",
-  "reflect tooling",
-  "reflect judgment, divergent, synthesizer",
-  "architect runners",
-]);
-
 export type Role = keyof typeof roleKinds;
 export type RoleKind = (typeof roleKinds)[Role];
 export const roles = Object.keys(roleKinds) as Role[];
@@ -747,6 +735,17 @@ export const normalizeProjectKey = (raw: string): string => {
 
 const documentVersion = 1;
 
+const retiredV1StoredRoles: ReadonlySet<string> = new Set([
+  "hardest tasks",
+  "how explorer",
+  "how explainer",
+  "why investigators",
+  "why synthesizer",
+  "reflect tooling",
+  "reflect judgment, divergent, synthesizer",
+  "architect runners",
+]);
+
 export const serializeScope = (scope: ScopeConfig): string =>
   JSON.stringify({
     version: documentVersion,
@@ -787,7 +786,7 @@ export const parseScope = (scopeKey: string, text: string): ScopeConfig => {
   const parsedRoles: Partial<Record<Role, readonly RoleEntry[]>> = {};
   for (const [role, entries] of Object.entries(storedRoles)) {
     if (!Array.isArray(entries)) return fail(`bad role "${role}"`);
-    if (retiredRoles.has(role)) continue;
+    if (retiredV1StoredRoles.has(role)) continue;
     if (!isRole(role)) return fail(`bad role "${role}"`);
     parsedRoles[role] = entries.map((entry: unknown) => {
       if (!isRecord(entry)) return fail(`bad entry in "${role}"`);
