@@ -16,6 +16,6 @@ This app bundles an adapted copy of pstack, by way of p3-stack.
 - Scheduled audit ticks read their playbook from this app with a cold-turn prompt instead of from the project's trunk.
 - Concurrent writers create their own git worktree. `t3_thread_launch` is reserved for top-level threads the user asks for.
 - `p3-help` setup guidance, `show-me-your-work` helper use, and `reflect` skill edits are adapted to the Executor app.
-- pstack's per-spawn tuning of reasoning level and fast or standard speed is left out. A role runs on exactly the target the user configured.
+- For multi-provider T3 catalogs, an optional `escalation` role (migrated from v1 `hardest tasks` entries) replaces pstack's hardcoded Fable 5.2 rule under the same two-failure or user-request gate. `models.resolve` accepts an optional `effortStep` (`-3` to `1`) that steps a non-panel, non-escalation role's reasoning option inside the model's advertised `low` to `xhigh` ladder, so agents never edit `target.options` directly. Cursor's `-fast` slug rule stays out; users pin speed options explicitly per role.
 - pstack's `poteto-mode/scripts/` (PR watcher, plan checker, orchestration store, worktree audit) are not shipped; T3 tools replace them. `statechart/scripts/` ships without its tests, and the agent copies it out of the app before running it.
 - Frontmatter is otherwise unchanged. `disable-model-invocation` is inert metadata in Executor.

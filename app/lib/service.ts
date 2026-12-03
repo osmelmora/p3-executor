@@ -56,6 +56,7 @@ export interface ResolveInput {
   readonly project?: string | undefined;
   readonly catalog: CatalogInput;
   readonly roles?: readonly string[] | undefined;
+  readonly effortStep?: number | undefined;
 }
 
 const entryView = (entry: RoleEntry) =>
@@ -147,6 +148,7 @@ export const resolveModels = (
     { global: scopes.global?.config, project: scopes.project?.config },
     catalog,
     input.roles,
+    input.effortStep,
   );
   return {
     configured: resolution.configured,

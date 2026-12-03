@@ -217,7 +217,7 @@ describe("local model command", () => {
     const read = run("read");
     assert.equal(read.status, 0);
     assert.equal(read.value["configured"], false);
-    assert.equal(read.value["roleCatalog"].length, 9);
+    assert.equal(read.value["roleCatalog"].length, 10);
     assert.equal(run("resolve", { catalog }).value["setupRequired"], true);
     assert.equal(existsSync(join(home, "models.json")), false, "reading creates no file");
   });
@@ -273,7 +273,7 @@ describe("local model command", () => {
     assert.equal(corrupt.value["error"]["code"], "stored-config-corrupt");
   });
 
-  it("reads and migrates a v1 models.json that still carries retired roles", () => {
+  it("migrates hardest tasks to escalation, ignores retired roles, and supports effortStep", () => {
     const legacy = scratch();
     writeFileSync(
       join(legacy, "models.json"),
@@ -286,10 +286,10 @@ describe("local model command", () => {
             updatedAt: 0,
             config: {
               version: 1,
-              budget: "large",
+              budget: "medium",
               roles: {
-                "bug-fix": [{ ...entry, options: {}, presetKeys: [] }],
-                "hardest tasks": [{ use: "inherit-parent" }],
+                "bug-fix": [{ ...entry, options: { reasoningEffort: "high" }, presetKeys: ["reasoningEffort"] }],
+                "hardest tasks": [{ ...entry, options: { reasoningEffort: "xhigh" }, presetKeys: [] }],
                 "architect runners": [{ use: "inherit-parent" }],
               },
               skillDelivery: {},
@@ -302,16 +302,24 @@ describe("local model command", () => {
     assert.equal(read.status, 0, JSON.stringify(read.value));
     assert.deepEqual(
       (read.value["global"]["roles"] as any[]).map((role) => role.role),
-      ["bug-fix"],
+      ["bug-fix", "escalation"],
     );
-    const resolved = run("resolve", { catalog, roles: ["bug-fix"] }, { P3_HOME: legacy });
-    assert.equal(resolved.status, 0);
-    assert.equal(resolved.value["ok"], true);
+    const stepped = run("resolve", { catalog, roles: ["bug-fix", "escalation"], effortStep: 1 }, { P3_HOME: legacy });
+    assert.equal(stepped.status, 0, JSON.stringify(stepped.value));
+    assert.equal(stepped.value["ok"], true);
+    const byRole = Object.fromEntries((stepped.value["roles"] as any[]).map((role) => [role.role, role]));
+    assert.deepEqual(byRole["bug-fix"].delegates[0].target.options, { reasoningEffort: "xhigh" });
+    assert.deepEqual(byRole["escalation"].delegates[0].target.options, { reasoningEffort: "xhigh" });
+
+    const badStep = run("resolve", { catalog, effortStep: 2 }, { P3_HOME: legacy });
+    assert.equal(badStep.status, 1);
+    assert.equal(badStep.value["error"]["code"], "model-config-rejected");
+
     const saved = run("write", { catalog, expectedRevision: 1, set: [{ role: "perf-issue", entries: [{ use: "inherit-parent" }] }] }, { P3_HOME: legacy });
     assert.equal(saved.status, 0);
     const onDisk = JSON.parse(readFileSync(join(legacy, "models.json"), "utf8")) as {
       scopes: { global: { config: { roles: Record<string, unknown> } } };
     };
-    assert.deepEqual(Object.keys(onDisk.scopes.global.config.roles), ["bug-fix", "perf-issue"]);
+    assert.deepEqual(Object.keys(onDisk.scopes.global.config.roles), ["bug-fix", "perf-issue", "escalation"]);
   });
 });

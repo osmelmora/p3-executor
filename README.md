@@ -151,7 +151,7 @@ p3 writes no local file. The app stores your choices in its Executor database, i
 
 ### Roles
 
-Setup asks for a model for each of these 9 roles. A panel role takes a list of 1 to 16 models. The runner and reviewer panels run one agent per entry, and `arena cross-judge pool` supplies the candidates for one judge. Setup suggests one panel entry per provider, because reviewers from different model families catch different problems.
+Setup asks for a model for each of these 10 roles. A panel role takes a list of 1 to 16 models. The runner and reviewer panels run one agent per entry, and `arena cross-judge pool` supplies the candidates for one judge. Setup suggests one panel entry per provider, because reviewers from different model families catch different problems.
 
 | Role | Used for |
 |---|---|
@@ -159,8 +159,9 @@ Setup asks for a model for each of these 9 roles. A panel role takes a list of 1
 | `bug-fix` | Code changes in the Bug fix playbook |
 | `perf-issue` | Code changes in the Perf issue playbook |
 | `hillclimb` | Code changes in the Hillclimb playbook |
-| `swarm workers` | Parallel workers in `swarm`, `recall`, and the Shipping and multi-phase plan checks |
+| `swarm workers` | Parallel workers in `swarm`, `recall`, verification, and the Shipping and multi-phase plan checks |
 | `judgment and prose` | Delegated writing and judgment calls that produce no code, such as Comment Sicko and the decision-trail review |
+| `escalation` | Optional escalation target, used only when you ask to escalate or two fresh runs of the normal role on the same brief fail its done check (migrated automatically from v1 `hardest tasks`) |
 | `arena runners` (panel) | The competing attempts in `arena`, `architect`, and the Eval playbook |
 | `arena cross-judge pool` (panel) | The models `arena` picks its one judge from, in list order. Only an entry on a provider other than yours can judge |
 | `interrogate reviewers` (panel) | The adversarial multi-model review in `interrogate` |

@@ -55,6 +55,7 @@ const check = (input: Record<string, unknown>, needsCatalog: boolean): void => {
   optional("expectedRevision", (value) => typeof value === "number", "a number");
   optional("reset", (value) => typeof value === "boolean", "a boolean");
   optional("budget", (value) => typeof value === "string", "a string");
+  optional("effortStep", (value) => typeof value === "number", "a number");
   optional("roles", strings, "a list of role names");
   optional("unset", strings, "a list of role names");
   optional(

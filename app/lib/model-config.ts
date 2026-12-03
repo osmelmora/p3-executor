@@ -10,6 +10,7 @@ export const roleKinds = {
   hillclimb: "single",
   "judgment and prose": "single",
   "swarm workers": "single",
+  escalation: "single",
   "arena runners": "panel",
   "arena cross-judge pool": "panel",
   "interrogate reviewers": "panel",
@@ -84,6 +85,7 @@ export type ProblemCode =
   | "option-value-invalid"
   | "preset-key-invalid"
   | "budget-invalid"
+  | "effort-step-invalid"
   | "skill-delivery-invalid"
   | "project-invalid";
 
@@ -554,17 +556,53 @@ export interface Resolution {
   readonly roles: readonly ResolvedRole[];
 }
 
+export const effortStepRange = { min: -3, max: 1 } as const;
+const effortLadder = ["low", "medium", "high", "xhigh"] as const;
+const reasoningOptionKey = /effort|reasoning|thought|variant/i;
+const canStepEffort = (role: Role): boolean => roleKinds[role] === "single" && role !== "escalation";
+
+const steppedOptions = (
+  entry: ModelEntry,
+  model: CatalogModel | undefined,
+  step: number,
+): Readonly<Record<string, OptionValue>> => {
+  if (step === 0 || model === undefined) return entry.options;
+  for (const [key, value] of Object.entries(entry.options)) {
+    if (typeof value !== "string") continue;
+    if (!entry.presetKeys.includes(key) && !reasoningOptionKey.test(key)) continue;
+    const option = model.options.get(key);
+    if (option === undefined || option.type !== "select") continue;
+    const rungs = effortLadder.filter((level) => option.values.includes(level));
+    const current = rungs.indexOf(value as (typeof effortLadder)[number]);
+    if (rungs.length < 2 || current === -1) continue;
+    const next = Math.max(0, Math.min(rungs.length - 1, current + step));
+    return next === current ? entry.options : { ...entry.options, [key]: rungs[next]! };
+  }
+  return entry.options;
+};
+
 export const resolveRoles = (
   scopes: { readonly global?: ScopeConfig | undefined; readonly project?: ScopeConfig | undefined },
   catalog: Catalog,
   requested?: readonly string[],
+  effortStep?: number,
 ): Resolution => {
-  const unknown = (requested ?? []).filter((role) => !isRole(role));
-  if (unknown.length > 0) {
-    throw new ModelConfigRejected(
-      unknown.map((role) => ({ code: "unknown-role", role, message: `Unknown role. Roles: ${quoteList(roles)}.` })),
-    );
+  const problems: Problem[] = [];
+  if (
+    effortStep !== undefined &&
+    (!Number.isInteger(effortStep) || effortStep < effortStepRange.min || effortStep > effortStepRange.max)
+  ) {
+    problems.push({
+      code: "effort-step-invalid",
+      message: `effortStep must be an integer from ${effortStepRange.min} to ${effortStepRange.max}, not ${JSON.stringify(effortStep)}.`,
+    });
   }
+  const unknown = (requested ?? []).filter((role) => !isRole(role));
+  for (const role of unknown) {
+    problems.push({ code: "unknown-role", role, message: `Unknown role. Roles: ${quoteList(roles)}.` });
+  }
+  if (problems.length > 0) throw new ModelConfigRejected(problems);
+  const step = effortStep ?? 0;
   const wanted = requested === undefined ? roles : [...new Set(requested)].filter(isRole);
   const delivery = { ...scopes.global?.skillDelivery, ...scopes.project?.skillDelivery };
   const deliveryFor = (providerInstanceId: string | undefined): SkillDelivery | "unknown" =>
@@ -576,10 +614,11 @@ export const resolveRoles = (
     const entries = fromProject ?? scopes.global?.roles[role];
     if (entries === undefined) return { role, kind, status: "unset", delegates: [], problems: [] };
     const source = fromProject === undefined ? "global" : "project";
-    const problems = entries.flatMap((entry, index) =>
+    const entryProblems = entries.flatMap((entry, index) =>
       checkEntry(entry, catalog, "trust").map((problem) => ({ ...problem, role, entry: index })),
     );
-    if (problems.length > 0) return { role, kind, status: "invalid", source, delegates: [], problems };
+    if (entryProblems.length > 0) return { role, kind, status: "invalid", source, delegates: [], problems: entryProblems };
+    const roleStep = canStepEffort(role) ? step : 0;
     const delegates = entries.map((entry): ResolvedDelegate => {
       if (entry.use === "inherit-parent") {
         const parent = catalog.parentProviderInstanceId;
@@ -596,13 +635,15 @@ export const resolveRoles = (
           skillDelivery: deliveryFor(parent),
         };
       }
-      const hasOptions = Object.keys(entry.options).length > 0;
+      const catalogModel = catalog.providers.get(entry.providerInstanceId)?.models.get(entry.model);
+      const options = steppedOptions(entry, catalogModel, roleStep);
+      const hasOptions = Object.keys(options).length > 0;
       return {
         inheritParent: false,
         target: {
           providerInstanceId: entry.providerInstanceId,
           model: entry.model,
-          ...(hasOptions ? { options: entry.options } : {}),
+          ...(hasOptions ? { options } : {}),
         },
         runsOn: { providerInstanceId: entry.providerInstanceId, model: entry.model },
         skillDelivery: deliveryFor(entry.providerInstanceId),
@@ -735,8 +776,11 @@ export const normalizeProjectKey = (raw: string): string => {
 
 const documentVersion = 1;
 
+const migratedV1StoredRoles: Readonly<Record<string, Role>> = {
+  "hardest tasks": "escalation",
+};
+
 const retiredV1StoredRoles: ReadonlySet<string> = new Set([
-  "hardest tasks",
   "how explorer",
   "how explainer",
   "why investigators",
@@ -787,8 +831,11 @@ export const parseScope = (scopeKey: string, text: string): ScopeConfig => {
   for (const [role, entries] of Object.entries(storedRoles)) {
     if (!Array.isArray(entries)) return fail(`bad role "${role}"`);
     if (retiredV1StoredRoles.has(role)) continue;
-    if (!isRole(role)) return fail(`bad role "${role}"`);
-    parsedRoles[role] = entries.map((entry: unknown) => {
+    const migrated = Object.hasOwn(migratedV1StoredRoles, role) ? migratedV1StoredRoles[role] : undefined;
+    if (migrated !== undefined && Object.hasOwn(storedRoles, migrated)) continue;
+    const targetRole = migrated ?? (isRole(role) ? role : undefined);
+    if (targetRole === undefined) return fail(`bad role "${role}"`);
+    parsedRoles[targetRole] = entries.map((entry: unknown) => {
       if (!isRecord(entry)) return fail(`bad entry in "${role}"`);
       const parsed = parseEntry({
         use: String(entry["use"]),

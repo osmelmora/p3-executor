@@ -61,11 +61,12 @@ describe("first use", () => {
     assert.equal(resolution["configured"], false);
     assert.equal(resolution["setupRequired"], true);
     assert.equal(resolution["ok"], true);
-    assert.equal(resolution["roles"].length, 9);
+    assert.equal(resolution["roles"].length, 10);
     assert.deepEqual(
       resolution["roles"].map((role: Json) => role["status"]),
-      Array(9).fill("unset"),
+      Array(10).fill("unset"),
     );
+    assert.equal(roleOf(resolution, "escalation")["kind"], "single");
     assert.equal(roleOf(resolution, "interrogate reviewers")["kind"], "panel");
     const saved = ok(await read());
     assert.equal(saved["configured"], false);
@@ -1083,10 +1084,9 @@ describe("concurrency and storage", () => {
     assert.equal(error["code"], "stored-config-corrupt");
   });
 
-  it("ignores retired roles in stored v1 documents and drops them on the next write, while still rejecting unknown roles", async () => {
+  it("migrates hardest tasks to escalation, ignores the 7 retired roles, and drops legacy keys on the next write", async () => {
     const { app, read, resolve, write } = setup();
     const retired = [
-      "hardest tasks",
       "how explorer",
       "how explainer",
       "why investigators",
@@ -1095,8 +1095,16 @@ describe("concurrency and storage", () => {
       "reflect judgment, divergent, synthesizer",
       "architect runners",
     ];
+    const migratedEntry = {
+      use: "model",
+      providerInstanceId: "claudeAgent",
+      model: "claude-opus-5-5",
+      options: { effort: "high" },
+      presetKeys: [],
+    };
     const storedRoles: Record<string, unknown> = {
       "bug-fix": [{ use: "model", providerInstanceId: "codex", model: "gpt-6.1-sol", options: {}, presetKeys: [] }],
+      "hardest tasks": [migratedEntry],
     };
     for (const role of retired) storedRoles[role] = [{ use: "inherit-parent" }];
     app.db
@@ -1109,12 +1117,20 @@ describe("concurrency and storage", () => {
     assert.equal(saved["configured"], true);
     assert.deepEqual(
       saved["global"]["roles"].map((role: Json) => role["role"]),
-      ["bug-fix"],
+      ["bug-fix", "escalation"],
     );
+    assert.deepEqual(saved["global"]["roles"][1]["entries"], [
+      { use: "model", providerInstanceId: "claudeAgent", model: "claude-opus-5-5", options: { effort: "high" } },
+    ]);
 
     const resolution = ok(await resolve());
     assert.equal(resolution["ok"], true);
     assert.equal(roleOf(resolution, "bug-fix")["status"], "configured");
+    assert.deepEqual(roleOf(resolution, "escalation")["delegates"][0]["target"], {
+      providerInstanceId: "claudeAgent",
+      model: "claude-opus-5-5",
+      options: { effort: "high" },
+    });
     assert.equal(failure(await resolve({ roles: ["hardest tasks"] }))["code"], "model-config-rejected");
 
     ok(await write({ expectedRevision: 1, set: [{ role: "perf-issue", entries: [inherit] }] }));
@@ -1122,11 +1138,140 @@ describe("concurrency and storage", () => {
       .prepare("SELECT document FROM model_config_scopes WHERE scope_key = 'global'")
       .get() as { document: string };
     const rewritten = JSON.parse(row.document) as { roles: Record<string, unknown> };
-    assert.deepEqual(Object.keys(rewritten.roles), ["bug-fix", "perf-issue"]);
+    assert.deepEqual(Object.keys(rewritten.roles), ["bug-fix", "perf-issue", "escalation"]);
+
+    app.db
+      .prepare("UPDATE model_config_scopes SET document = ? WHERE scope_key = 'global'")
+      .run(
+        JSON.stringify({
+          version: 1,
+          roles: {
+            "hardest tasks": [{ use: "inherit-parent" }],
+            escalation: [migratedEntry],
+          },
+          skillDelivery: {},
+        }),
+      );
+    assert.deepEqual(ok(await read())["global"]["roles"], [
+      {
+        role: "escalation",
+        entries: [{ use: "model", providerInstanceId: "claudeAgent", model: "claude-opus-5-5", options: { effort: "high" } }],
+      },
+    ]);
 
     app.db
       .prepare("UPDATE model_config_scopes SET document = ? WHERE scope_key = 'global'")
       .run(JSON.stringify({ version: 1, roles: { "not-a-role": [{ use: "inherit-parent" }] }, skillDelivery: {} }));
     assert.equal(failure(await read())["code"], "stored-config-corrupt");
+  });
+});
+
+describe("effort stepping", () => {
+  const compactCatalog = () =>
+    JSON.parse(readFileSync(new URL("./fixtures/compact-capabilities.json", import.meta.url), "utf8")) as Json;
+
+  it("steps single-role reasoning options within the model's advertised low-to-xhigh ladder without changing stored choices", async () => {
+    const { write, read, resolve } = setup();
+    ok(
+      await write({
+        set: [
+          { role: "bug-fix", entries: [{ ...sol({ reasoningEffort: "high", serviceTier: "priority" }), presetKeys: ["reasoningEffort"] }] },
+          { role: "feature, refactoring", entries: [opus({ effort: "xhigh", fastMode: false })] },
+          { role: "perf-issue", entries: [opus({ effort: "max" })] },
+          { role: "hillclimb", entries: [sol()] },
+          { role: "swarm workers", entries: [inherit] },
+          { role: "escalation", entries: [opus({ effort: "high" })] },
+          { role: "interrogate reviewers", entries: [sol({ reasoningEffort: "high" }), opus({ effort: "high" })] },
+        ],
+      }),
+    );
+
+    const up = ok(await resolve({ effortStep: 1 }));
+    assert.deepEqual(roleOf(up, "bug-fix")["delegates"][0]["target"]["options"], {
+      reasoningEffort: "xhigh",
+      serviceTier: "priority",
+    });
+    assert.deepEqual(roleOf(up, "feature, refactoring")["delegates"][0]["target"]["options"], {
+      effort: "xhigh",
+      fastMode: false,
+    });
+    assert.deepEqual(roleOf(up, "perf-issue")["delegates"][0]["target"]["options"], { effort: "max" });
+    assert.equal(roleOf(up, "hillclimb")["delegates"][0]["target"]["options"], undefined);
+    assert.equal(roleOf(up, "swarm workers")["delegates"][0]["inheritParent"], true);
+    assert.deepEqual(roleOf(up, "escalation")["delegates"][0]["target"]["options"], { effort: "high" });
+    assert.deepEqual(
+      roleOf(up, "interrogate reviewers")["delegates"].map((d: Json) => d["target"]["options"]),
+      [{ reasoningEffort: "high" }, { effort: "high" }],
+    );
+
+    const downTwo = ok(await resolve({ roles: ["bug-fix", "feature, refactoring"], effortStep: -2 }));
+    assert.deepEqual(roleOf(downTwo, "bug-fix")["delegates"][0]["target"]["options"], {
+      reasoningEffort: "low",
+      serviceTier: "priority",
+    });
+    assert.deepEqual(roleOf(downTwo, "feature, refactoring")["delegates"][0]["target"]["options"], {
+      effort: "medium",
+      fastMode: false,
+    });
+
+    const downThree = ok(await resolve({ roles: ["bug-fix", "feature, refactoring"], effortStep: -3 }));
+    assert.equal(roleOf(downThree, "bug-fix")["delegates"][0]["target"]["options"]["reasoningEffort"], "low");
+    assert.equal(roleOf(downThree, "feature, refactoring")["delegates"][0]["target"]["options"]["effort"], "low");
+
+    const stored = ok(await read())["global"]["roles"].find((role: Json) => role["role"] === "bug-fix");
+    assert.equal(stored["entries"][0]["options"]["reasoningEffort"], "high");
+  });
+
+  it("follows sparse and capped catalog ladders and leaves unlisted models untouched", async () => {
+    const app = host();
+    const catalog = compactCatalog();
+    catalog["providers"].push({
+      providerInstanceId: "antigravityTest",
+      canRunChildTask: true,
+      models: [{ id: "gemini-carbon", options: [{ id: "thought_level", values: ["low", "medium", "high"] }] }],
+    });
+    const withUnlisted = structuredClone(catalog);
+    withUnlisted["providers"][1]["models"].push({
+      id: "claude-fable-5-1",
+      options: [{ id: "effort", values: ["low", "medium", "high", "xhigh"] }],
+    });
+    ok(
+      await app.call("models.write", "mutation", {
+        catalog: withUnlisted,
+        expectedRevision: 0,
+        set: [
+          {
+            role: "bug-fix",
+            entries: [{ use: "model", providerInstanceId: "opencode", model: "opencode/deepseek-v4.1-flash-free", options: { variant: "high" } }],
+          },
+          {
+            role: "perf-issue",
+            entries: [{ use: "model", providerInstanceId: "antigravityTest", model: "gemini-carbon", options: { thought_level: "high" } }],
+          },
+          {
+            role: "hillclimb",
+            entries: [{ use: "model", providerInstanceId: "claudeAgent", model: "claude-fable-5-1", options: { effort: "high" } }],
+          },
+        ],
+      }),
+    );
+
+    const down = ok(await app.call("models.resolve", "query", { catalog, roles: ["bug-fix", "perf-issue", "hillclimb"], effortStep: -1 }));
+    assert.deepEqual(roleOf(down, "bug-fix")["delegates"][0]["target"]["options"], { variant: "low" });
+    assert.deepEqual(roleOf(down, "perf-issue")["delegates"][0]["target"]["options"], { thought_level: "medium" });
+    assert.deepEqual(roleOf(down, "hillclimb")["delegates"][0]["target"]["options"], { effort: "high" });
+
+    const up = ok(await app.call("models.resolve", "query", { catalog, roles: ["bug-fix", "perf-issue"], effortStep: 1 }));
+    assert.deepEqual(roleOf(up, "bug-fix")["delegates"][0]["target"]["options"], { variant: "high" });
+    assert.deepEqual(roleOf(up, "perf-issue")["delegates"][0]["target"]["options"], { thought_level: "high" });
+  });
+
+  it("rejects out-of-range or non-integer effortStep values", async () => {
+    const { resolve } = setup();
+    for (const bad of [2, -4, 0.5]) {
+      const error = failure(await resolve({ effortStep: bad }));
+      assert.equal(error["code"], "model-config-rejected");
+      assert.match(String(error["message"]), /\[effort-step-invalid\]/);
+    }
   });
 });
