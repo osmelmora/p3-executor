@@ -35,7 +35,7 @@ Then audit every merged or added file. `pnpm test` fails on the mechanical cases
 
 Run `node --import tsx scripts/child-briefs.ts` after every merge. A brief that names something it neither pastes nor leaves to the parent, or asks the child to read what it lacks, fails `test/child-briefs.test.ts`. A new upstream skill whose steps call `delegate_task` joins the parent-owned list pinned in that test, and leaf briefs never paste it. A new template adds its brief to `walkthroughBriefs` in the script.
 
-A new upstream role needs four edits: `roleKinds` in `app/lib/model-config.ts`, the setup groups in `skills/setup-p3/SKILL.md`, the role count in `test/model-config.test.ts`, and the role table in README.
+A new upstream role needs five edits: `roleKinds` in `app/lib/model-config.ts`, the setup groups in `skills/setup-p3/SKILL.md`, the role count in `test/model-config.test.ts` and `test/local-target.test.ts`, and the role table in README. Retiring a role moves its name from `roleKinds` to `retiredRoles` in `app/lib/model-config.ts` so existing stored v1 documents continue to load.
 
 ## Keep the on-disk install in step
 
@@ -72,8 +72,8 @@ Deploying applies `migrations/0001_model_config.sql` and `migrations/0002_revisi
 
 **Check the deployment** in a new `execute`, with no delegation:
 
-- `tools.p3.models.read({})` returns `configured: false` and 17 roles on a new app.
-- `skills({ app: "p3" })` lists 59 skills.
+- `tools.p3.models.read({})` returns `configured: false` and 9 roles on a new app.
+- `skills({ app: "p3" })` lists 60 skills.
 - `skills({ app: "p3", name: "p3-mode" })` reads the router.
 
 ## Change stored configuration
@@ -88,5 +88,5 @@ Deploying applies `migrations/0001_model_config.sql` and `migrations/0002_revisi
 - `pnpm verify` is green.
 - `pnpm check:bundle --list` shows only `app/` source, skills, migrations, `LICENSE`, and `NOTICE.md`.
 - `NOTICE.md` names the pinned upstream commit, and `LICENSE` matches upstream.
-- `node scripts/install-local.ts --dir <an empty scratch directory>` installs 60 skills.
+- `node scripts/install-local.ts --dir <an empty scratch directory>` installs 61 skills.
 - `wrapper/p3/SKILL.md` still parses as skill `p3` and reads `{app: "p3", name: "p3-mode"}`. Installing it is a copy into `~/.agents/skills/p3/` and `~/.claude/skills/p3/` (README, Install step 3).

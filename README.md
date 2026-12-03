@@ -122,8 +122,8 @@ node scripts/install-local.ts --uninstall        # remove what an earlier instal
 
 | Selection | What you get | What it still needs |
 |---|---|---|
-| Full (default) | All 59 skills and a local `p3` entry skill. `$p3` works as it does with the app, and reads every skill from disk. The entry skill is a thin alias here: it only reads `p3-mode` from the folder beside it, so invoking `p3-mode` directly does the same thing. | Nothing. Model choices are saved in `~/.p3/models.json` by a command that ships inside the install. |
-| `--standalone` | The 34 skills that need no router, no model setup, and no delegation, such as `tdd`, `unslop`, `technical-writing`, `statechart`, and 19 of the principles. `--list` prints them. | Nothing. |
+| Full (default) | All 60 skills and a local `p3` entry skill. `$p3` works as it does with the app, and reads every skill from disk. The entry skill is a thin alias here: it only reads `p3-mode` from the folder beside it, so invoking `p3-mode` directly does the same thing. | Nothing. Model choices are saved in `~/.p3/models.json` by a command that ships inside the install. |
+| `--standalone` | The 42 skills that need no router, no model setup, and no delegation, such as `tdd`, `unslop`, `technical-writing`, `statechart`, `reframe`, `why`, `reflect`, and all 24 principles. `--list` prints them. | Nothing. |
 
 The installer replaces only directories it installed, which it records in `.p3-install.json` in the skills directory. If a skill directory of the same name already exists, it stops and writes nothing. That includes the Executor wrapper from Install step 3, because the full install brings its own `p3` entry skill. Remove the old directory, or pass `--force` to replace it. Do not keep both installs in one skills directory.
 
@@ -139,7 +139,7 @@ Start each task with `$p3` and the task. T3 has no `/p3` command. Typing `$` in 
 |---|---|
 | Run a task | `$p3 fix the flaky login test and show the passing run` |
 | See your model choices | `$p3 show my model setup` |
-| Change model choices | `$p3 configure models`, or `$p3 set how explainer to Opus 5.5 at xhigh` |
+| Change model choices | `$p3 configure models`, or `$p3 set bug-fix to Opus 5.5 at xhigh` |
 | Ask which skill fits | `$p3 which skill reviews a PR?` |
 | Ask for a skill by name | `$p3 run interrogate on this diff` |
 
@@ -151,7 +151,7 @@ p3 writes no local file. The app stores your choices in its Executor database, i
 
 ### Roles
 
-Setup asks for a model for each of these 17 roles. A panel role takes a list of 1 to 16 models. The runner and reviewer panels run one agent per entry, and `arena cross-judge pool` supplies the candidates for one judge. Setup suggests one panel entry per provider, because reviewers from different model families catch different problems.
+Setup asks for a model for each of these 9 roles. A panel role takes a list of 1 to 16 models. The runner and reviewer panels run one agent per entry, and `arena cross-judge pool` supplies the candidates for one judge. Setup suggests one panel entry per provider, because reviewers from different model families catch different problems.
 
 | Role | Used for |
 |---|---|
@@ -159,15 +159,10 @@ Setup asks for a model for each of these 17 roles. A panel role takes a list of 
 | `bug-fix` | Code changes in the Bug fix playbook |
 | `perf-issue` | Code changes in the Perf issue playbook |
 | `hillclimb` | Code changes in the Hillclimb playbook |
-| `hardest tasks` | The hardest code changes in any playbook, such as cross-cutting design, concurrency, and subtle algorithms |
-| `swarm workers` | Parallel workers in `swarm` and in the Shipping, Orchestrate, and multi-phase plan checks |
-| `judgment and prose` | Delegated writing and judgment calls that produce no code, such as the decision-trail review |
-| `how explorer`, `how explainer` | In `how`, the explorers read the code in parallel and the explainer writes the answer |
-| `why investigators`, `why synthesizer` | In `why`, the investigators collect the history of a decision and the synthesizer writes the answer |
-| `reflect tooling`, `reflect judgment, divergent, synthesizer` | The reviewers in `reflect`, which turns a thread's lessons into skill edits |
-| `arena runners` (panel) | The competing attempts in `arena` and in the Eval playbook |
+| `swarm workers` | Parallel workers in `swarm`, `recall`, and the Shipping and multi-phase plan checks |
+| `judgment and prose` | Delegated writing and judgment calls that produce no code, such as Comment Sicko and the decision-trail review |
+| `arena runners` (panel) | The competing attempts in `arena`, `architect`, and the Eval playbook |
 | `arena cross-judge pool` (panel) | The models `arena` picks its one judge from, in list order. Only an entry on a provider other than yours can judge |
-| `architect runners` (panel) | The parallel design sketches in `architect` |
 | `interrogate reviewers` (panel) | The adversarial multi-model review in `interrogate` |
 
 ## Troubleshooting
@@ -223,7 +218,7 @@ The tests load `app/index.ts` through `apps/host`'s `createAppHandler`, the same
 | `docs/` | no | Maintenance steps and the model-configuration reference. |
 | `.dev/` | no | Ignored scratch, such as the upstream checkout and deploy chunks. |
 
-Pins: upstream `cursor/plugins@5866df557357d005b3c0c9d3da0d9e739b4bdde3` (`pstack/`), framework `apps@0.0.1-beta.122`.
+Pins: upstream `cursor/plugins@4d765844c6c93c170ea776e338068c78f9d56030` (`pstack/`), framework `apps@0.0.1-beta.122`.
 
 ## Credit
 

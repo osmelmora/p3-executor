@@ -217,7 +217,7 @@ describe("local model command", () => {
     const read = run("read");
     assert.equal(read.status, 0);
     assert.equal(read.value["configured"], false);
-    assert.equal(read.value["roleCatalog"].length, 17);
+    assert.equal(read.value["roleCatalog"].length, 9);
     assert.equal(run("resolve", { catalog }).value["setupRequired"], true);
     assert.equal(existsSync(join(home, "models.json")), false, "reading creates no file");
   });
@@ -271,5 +271,47 @@ describe("local model command", () => {
     const corrupt = run("read", undefined, { P3_HOME: broken });
     assert.equal(corrupt.status, 1);
     assert.equal(corrupt.value["error"]["code"], "stored-config-corrupt");
+  });
+
+  it("reads and migrates a v1 models.json that still carries retired roles", () => {
+    const legacy = scratch();
+    writeFileSync(
+      join(legacy, "models.json"),
+      JSON.stringify({
+        version: 1,
+        clock: 1,
+        scopes: {
+          global: {
+            revision: 1,
+            updatedAt: 0,
+            config: {
+              version: 1,
+              budget: "large",
+              roles: {
+                "bug-fix": [{ ...entry, options: {}, presetKeys: [] }],
+                "hardest tasks": [{ use: "inherit-parent" }],
+                "architect runners": [{ use: "inherit-parent" }],
+              },
+              skillDelivery: {},
+            },
+          },
+        },
+      }),
+    );
+    const read = run("read", undefined, { P3_HOME: legacy });
+    assert.equal(read.status, 0, JSON.stringify(read.value));
+    assert.deepEqual(
+      (read.value["global"]["roles"] as any[]).map((role) => role.role),
+      ["bug-fix"],
+    );
+    const resolved = run("resolve", { catalog, roles: ["bug-fix"] }, { P3_HOME: legacy });
+    assert.equal(resolved.status, 0);
+    assert.equal(resolved.value["ok"], true);
+    const saved = run("write", { catalog, expectedRevision: 1, set: [{ role: "perf-issue", entries: [{ use: "inherit-parent" }] }] }, { P3_HOME: legacy });
+    assert.equal(saved.status, 0);
+    const onDisk = JSON.parse(readFileSync(join(legacy, "models.json"), "utf8")) as {
+      scopes: { global: { config: { roles: Record<string, unknown> } } };
+    };
+    assert.deepEqual(Object.keys(onDisk.scopes.global.config.roles), ["bug-fix", "perf-issue"]);
   });
 });

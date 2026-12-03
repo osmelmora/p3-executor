@@ -61,10 +61,10 @@ describe("first use", () => {
     assert.equal(resolution["configured"], false);
     assert.equal(resolution["setupRequired"], true);
     assert.equal(resolution["ok"], true);
-    assert.equal(resolution["roles"].length, 17);
+    assert.equal(resolution["roles"].length, 9);
     assert.deepEqual(
       resolution["roles"].map((role: Json) => role["status"]),
-      Array(17).fill("unset"),
+      Array(9).fill("unset"),
     );
     assert.equal(roleOf(resolution, "interrogate reviewers")["kind"], "panel");
     const saved = ok(await read());
@@ -166,16 +166,16 @@ describe("round trip", () => {
     ok(
       await write({
         set: [
-          { role: "hardest tasks", entries: [sol({ reasoningEffort: "ultra", serviceTier: "priority" })] },
-          { role: "architect runners", entries: [opus({ effort: "ultracode", fastMode: true })] },
+          { role: "feature, refactoring", entries: [sol({ reasoningEffort: "ultra", serviceTier: "priority" })] },
+          { role: "arena runners", entries: [opus({ effort: "ultracode", fastMode: true })] },
           {
-            role: "how explorer",
+            role: "swarm workers",
             entries: [{ use: "model", providerInstanceId: "claudeAgent", model: "claude-haiku-4-5", options: { thinking: true } }],
           },
         ],
       }),
     );
-    const resolution = ok(await resolve({ roles: ["hardest tasks", "architect runners", "how explorer"] }));
+    const resolution = ok(await resolve({ roles: ["feature, refactoring", "arena runners", "swarm workers"] }));
     assert.deepEqual(
       resolution["roles"].map((role: Json) => role["delegates"][0]["target"]["options"]),
       [{ reasoningEffort: "ultra", serviceTier: "priority" }, { effort: "ultracode", fastMode: true }, { thinking: true }],
@@ -309,12 +309,12 @@ describe("the compact catalog orchestrator_capabilities returned on 2026-11-09, 
       await app.call("models.write", "mutation", {
         catalog: withFable51Listed(),
         expectedRevision: 0,
-        set: [{ role: "hardest tasks", entries: [fable51] }],
+        set: [{ role: "feature, refactoring", entries: [fable51] }],
       }),
     );
-    const resolution = ok(await app.call("models.resolve", "query", { catalog: captured(), roles: ["hardest tasks"] }));
+    const resolution = ok(await app.call("models.resolve", "query", { catalog: captured(), roles: ["feature, refactoring"] }));
     assert.equal(resolution["ok"], true);
-    assert.deepEqual(roleOf(resolution, "hardest tasks")["delegates"][0]["target"], {
+    assert.deepEqual(roleOf(resolution, "feature, refactoring")["delegates"][0]["target"], {
       providerInstanceId: "claudeAgent",
       model: "claude-fable-5-1",
       options: { effort: "xhigh" },
@@ -331,21 +331,21 @@ describe("the compact catalog orchestrator_capabilities returned on 2026-11-09, 
       await app.call("models.write", "mutation", {
         catalog: withFable51Listed(),
         expectedRevision: 0,
-        set: [{ role: "hardest tasks", entries: [fable51] }],
+        set: [{ role: "feature, refactoring", entries: [fable51] }],
       }),
     );
     const catalog = captured();
     delete claudeOf(catalog)["omittedModels"];
-    const resolution = ok(await app.call("models.resolve", "query", { catalog, roles: ["hardest tasks"] }));
+    const resolution = ok(await app.call("models.resolve", "query", { catalog, roles: ["feature, refactoring"] }));
     assert.equal(resolution["ok"], false);
-    assert.equal(roleOf(resolution, "hardest tasks")["problems"][0]["code"], "model-missing");
+    assert.equal(roleOf(resolution, "feature, refactoring")["problems"][0]["code"], "model-missing");
   });
 
   it("rejects writing an omitted model and says how to list it", async () => {
     const error = failure(
       await host().call("models.write", "mutation", {
         catalog: captured(),
-        set: [{ role: "hardest tasks", entries: [fable51] }],
+        set: [{ role: "feature, refactoring", entries: [fable51] }],
       }),
     );
     assert.deepEqual(problemCodes(error), ["model-missing"]);
@@ -782,9 +782,9 @@ describe("validation against the caller's catalog", () => {
         { role: "bug-fix", entries: [sol({ effort: "high" })] },
         { role: "perf-issue", entries: [sol({ ReasoningEffort: "high" })] },
         { role: "hillclimb", entries: [sol({ reasoningEffort: "extreme" })] },
-        { role: "hardest tasks", entries: [sol({ reasoningEffort: true })] },
+        { role: "feature, refactoring", entries: [sol({ reasoningEffort: true })] },
         { role: "judgment and prose", entries: [opus({ fastMode: "true" })] },
-        { role: "how explainer", entries: [{ use: "model", providerInstanceId: "codex", model: "gpt-6-luna", options: { reasoningEffort: "ultra" } }] },
+        { role: "swarm workers", entries: [{ use: "model", providerInstanceId: "codex", model: "gpt-6-luna", options: { reasoningEffort: "ultra" } }] },
       ],
     });
     assert.deepEqual(codes(error), [
@@ -826,7 +826,7 @@ describe("validation against the caller's catalog", () => {
       set: [
         { role: "bug-fix", entries: [sol(), opus()] },
         { role: "arena runners", entries: [] },
-        { role: "architect runners", entries: Array(17).fill(inherit) },
+        { role: "interrogate reviewers", entries: Array(17).fill(inherit) },
       ],
     });
     assert.deepEqual(codes(error), ["role-arity", "role-arity", "role-arity"]);
@@ -839,14 +839,20 @@ describe("validation against the caller's catalog", () => {
         { role: "perf-issue", entries: [{ use: "auto" }] },
         { role: "hillclimb", entries: [{ use: "model", providerInstanceId: "codex" }] },
         { role: "feature", entries: [inherit] },
-        { role: "hardest tasks", entries: [{ ...sol({ reasoningEffort: "high" }), presetKeys: ["serviceTier"] }] },
+        { role: "feature, refactoring", entries: [{ ...sol({ reasoningEffort: "high" }), presetKeys: ["serviceTier"] }] },
       ],
-      unset: ["how explorer"],
+      unset: ["swarm workers"],
     });
     assert.deepEqual(codes(error), ["entry-shape", "entry-shape", "entry-shape", "unknown-role", "preset-key-invalid"]);
 
     const conflict = await rejected({ set: [{ role: "bug-fix", entries: [inherit] }], unset: ["bug-fix"] });
     assert.deepEqual(codes(conflict), ["role-conflict"]);
+
+    const retired = await rejected({
+      set: [{ role: "hardest tasks", entries: [inherit] }],
+      unset: ["how explorer"],
+    });
+    assert.deepEqual(codes(retired), ["unknown-role", "unknown-role"]);
   });
 
   it("rejects unknown presets and delivery modes, and providers absent from the catalog", async () => {
@@ -1075,5 +1081,52 @@ describe("concurrency and storage", () => {
       .run(JSON.stringify({ version: 1, roles: { "bug-fix": [{ use: "auto" }] }, skillDelivery: {} }));
     const error = failure(await resolve());
     assert.equal(error["code"], "stored-config-corrupt");
+  });
+
+  it("ignores retired roles in stored v1 documents and drops them on the next write, while still rejecting unknown roles", async () => {
+    const { app, read, resolve, write } = setup();
+    const retired = [
+      "hardest tasks",
+      "how explorer",
+      "how explainer",
+      "why investigators",
+      "why synthesizer",
+      "reflect tooling",
+      "reflect judgment, divergent, synthesizer",
+      "architect runners",
+    ];
+    const storedRoles: Record<string, unknown> = {
+      "bug-fix": [{ use: "model", providerInstanceId: "codex", model: "gpt-6.1-sol", options: {}, presetKeys: [] }],
+    };
+    for (const role of retired) storedRoles[role] = [{ use: "inherit-parent" }];
+    app.db
+      .prepare(
+        "INSERT INTO model_config_scopes (scope_key, project, document, revision, updated_at) VALUES ('global', NULL, ?, 1, 0)",
+      )
+      .run(JSON.stringify({ version: 1, budget: "large", roles: storedRoles, skillDelivery: {} }));
+
+    const saved = ok(await read());
+    assert.equal(saved["configured"], true);
+    assert.deepEqual(
+      saved["global"]["roles"].map((role: Json) => role["role"]),
+      ["bug-fix"],
+    );
+
+    const resolution = ok(await resolve());
+    assert.equal(resolution["ok"], true);
+    assert.equal(roleOf(resolution, "bug-fix")["status"], "configured");
+    assert.equal(failure(await resolve({ roles: ["hardest tasks"] }))["code"], "model-config-rejected");
+
+    ok(await write({ expectedRevision: 1, set: [{ role: "perf-issue", entries: [inherit] }] }));
+    const row = app.db
+      .prepare("SELECT document FROM model_config_scopes WHERE scope_key = 'global'")
+      .get() as { document: string };
+    const rewritten = JSON.parse(row.document) as { roles: Record<string, unknown> };
+    assert.deepEqual(Object.keys(rewritten.roles), ["bug-fix", "perf-issue"]);
+
+    app.db
+      .prepare("UPDATE model_config_scopes SET document = ? WHERE scope_key = 'global'")
+      .run(JSON.stringify({ version: 1, roles: { "not-a-role": [{ use: "inherit-parent" }] }, skillDelivery: {} }));
+    assert.equal(failure(await read())["code"], "stored-config-corrupt");
   });
 });

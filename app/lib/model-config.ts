@@ -9,19 +9,23 @@ export const roleKinds = {
   "perf-issue": "single",
   hillclimb: "single",
   "judgment and prose": "single",
-  "hardest tasks": "single",
-  "how explorer": "single",
-  "how explainer": "single",
-  "why investigators": "single",
-  "why synthesizer": "single",
-  "reflect tooling": "single",
-  "reflect judgment, divergent, synthesizer": "single",
   "swarm workers": "single",
   "arena runners": "panel",
   "arena cross-judge pool": "panel",
-  "architect runners": "panel",
   "interrogate reviewers": "panel",
 } as const satisfies Record<string, "single" | "panel">;
+
+/** Roles upstream removed after v1 documents shipped; ignored on read so existing stores keep loading. */
+const retiredRoles: ReadonlySet<string> = new Set([
+  "hardest tasks",
+  "how explorer",
+  "how explainer",
+  "why investigators",
+  "why synthesizer",
+  "reflect tooling",
+  "reflect judgment, divergent, synthesizer",
+  "architect runners",
+]);
 
 export type Role = keyof typeof roleKinds;
 export type RoleKind = (typeof roleKinds)[Role];
@@ -782,7 +786,9 @@ export const parseScope = (scopeKey: string, text: string): ScopeConfig => {
   if (!isRecord(storedRoles) || !isRecord(storedDelivery)) return fail("missing roles or skillDelivery");
   const parsedRoles: Partial<Record<Role, readonly RoleEntry[]>> = {};
   for (const [role, entries] of Object.entries(storedRoles)) {
-    if (!isRole(role) || !Array.isArray(entries)) return fail(`bad role "${role}"`);
+    if (!Array.isArray(entries)) return fail(`bad role "${role}"`);
+    if (retiredRoles.has(role)) continue;
+    if (!isRole(role)) return fail(`bad role "${role}"`);
     parsedRoles[role] = entries.map((entry: unknown) => {
       if (!isRecord(entry)) return fail(`bad entry in "${role}"`);
       const parsed = parseEntry({
