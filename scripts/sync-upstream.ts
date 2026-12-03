@@ -68,8 +68,8 @@ const show = (commit: string, path: string): string | undefined => {
   const result = spawnSync("git", ["-C", checkout, "show", `${commit}:${pin.root}${path}`], { encoding: "utf8" });
   return result.status === 0 ? rewrite(result.stdout) : undefined;
 };
-const listed = (commit: string) =>
-  git("ls-tree", "-r", "--name-only", commit, "--", pin.root)
+const changed = (from: string, targetCommit: string) =>
+  git("diff-tree", "-r", "--no-commit-id", "--name-only", "--no-renames", from, targetCommit, "--", pin.root)
     .split("\n")
     .filter(Boolean)
     .map((path) => path.slice(pin.root.length));
@@ -83,14 +83,19 @@ const mapPath = (path: string): string | undefined => {
   return undefined;
 };
 
-const paths = [...new Set([...listed(pin.commit), ...listed(to)])].sort();
+const paths = changed(pin.commit, to)
+  .filter((path) => !notShipped(path))
+  .sort();
+if (paths.length > 0) {
+  git("diff", "--numstat", "--no-renames", pin.commit, to, "--", ...paths.map((path) => `${pin.root}${path}`));
+}
 const scratch = mkdtempSync(join(tmpdir(), "p3-sync-"));
 const report = { merged: [] as string[], conflicted: [] as string[], added: [] as string[], removedUpstream: [] as string[], unmapped: [] as string[] };
 
 for (const path of paths) {
   const base = show(pin.commit, path);
   const theirs = show(to, path);
-  if (base === theirs || notShipped(path)) continue;
+  if (base === theirs) continue;
   const ours = mapPath(path);
   if (ours === undefined) {
     report.unmapped.push(path);
