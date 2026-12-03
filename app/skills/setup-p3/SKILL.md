@@ -32,8 +32,8 @@ Ask plainly in the thread. A preset says how much reasoning setup proposes for e
 
 On a fresh scope, offer three ways to choose:
 
-- **This conversation's model everywhere.** Every role is `inherit-parent`. Panels get one `inherit-parent` entry. Cheapest to set up; panels and the decision-trail review lose cross-model review, and p3 says so when it happens.
-- **By group.** One choice per group, then edits to single roles. Code: `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, `swarm workers`. Judgment: `judgment and prose`. Escalation (optional, leave unset if unused): `escalation` (runs only when the user asks to escalate or two fresh runs of the normal role on the same brief fail its done check). Panels: `arena runners`, `arena cross-judge pool`, `interrogate reviewers`.
+- **This conversation's model everywhere.** Every role except `escalation` is `inherit-parent` (leave `escalation` unset). Panels get one `inherit-parent` entry. Cheapest to set up; panels and the decision-trail review lose cross-model review, and p3 says so when it happens.
+- **By group.** One choice per group, then edits to single roles. Code: `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, `swarm workers`. Judgment: `judgment and prose`. Escalation (optional, leave unset if unused): `escalation` (runs only when the user asks to escalate or two fresh runs of the normal role at its top step on the same brief fail its done check). Panels: `arena runners`, `arena cross-judge pool`, `interrogate reviewers`.
 - **Role by role.**
 
 Each answer is `inherit-parent` or a `providerInstanceId` and model id from the catalog. A panel is a list. Each entry runs one delegate, `inherit-parent` entries included, so the list length is the fan-out. Suggest one entry per usable provider instance for panels, since review signal comes from model diversity, and let the user pick each model. `arena cross-judge pool` is also a list, but Arena runs one judge. It tries only entries on a provider other than the parent's, in list order, so order it by preference. An `inherit-parent` entry never judges.

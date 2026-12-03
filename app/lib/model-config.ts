@@ -558,7 +558,6 @@ export interface Resolution {
 
 export const effortStepRange = { min: -3, max: 1 } as const;
 const effortLadder = ["low", "medium", "high", "xhigh"] as const;
-const reasoningOptionKey = /effort|reasoning|thought|variant/i;
 const canStepEffort = (role: Role): boolean => roleKinds[role] === "single" && role !== "escalation";
 
 const steppedOptions = (
@@ -566,15 +565,21 @@ const steppedOptions = (
   model: CatalogModel | undefined,
   step: number,
 ): Readonly<Record<string, OptionValue>> => {
-  if (step === 0 || model === undefined) return entry.options;
-  for (const [key, value] of Object.entries(entry.options)) {
+  if (step === 0 || model === undefined || entry.presetKeys.length === 0) return entry.options;
+  for (const key of entry.presetKeys) {
+    const value = entry.options[key];
     if (typeof value !== "string") continue;
-    if (!entry.presetKeys.includes(key) && !reasoningOptionKey.test(key)) continue;
     const option = model.options.get(key);
     if (option === undefined || option.type !== "select") continue;
     const rungs = effortLadder.filter((level) => option.values.includes(level));
+    if (rungs.length < 2) continue;
+    if (value === "max") {
+      if (step >= 0) return entry.options;
+      const next = Math.max(0, rungs.length + step);
+      return { ...entry.options, [key]: rungs[next]! };
+    }
     const current = rungs.indexOf(value as (typeof effortLadder)[number]);
-    if (rungs.length < 2 || current === -1) continue;
+    if (current === -1) continue;
     const next = Math.max(0, Math.min(rungs.length - 1, current + step));
     return next === current ? entry.options : { ...entry.options, [key]: rungs[next]! };
   }

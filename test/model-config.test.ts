@@ -1170,18 +1170,25 @@ describe("effort stepping", () => {
   const compactCatalog = () =>
     JSON.parse(readFileSync(new URL("./fixtures/compact-capabilities.json", import.meta.url), "utf8")) as Json;
 
-  it("steps single-role reasoning options within the model's advertised low-to-xhigh ladder without changing stored choices", async () => {
+  it("steps only preset-managed single-role reasoning options within low-to-xhigh (and down from preset max) without touching pins or stored choices", async () => {
     const { write, read, resolve } = setup();
     ok(
       await write({
         set: [
           { role: "bug-fix", entries: [{ ...sol({ reasoningEffort: "high", serviceTier: "priority" }), presetKeys: ["reasoningEffort"] }] },
-          { role: "feature, refactoring", entries: [opus({ effort: "xhigh", fastMode: false })] },
-          { role: "perf-issue", entries: [opus({ effort: "max" })] },
+          { role: "feature, refactoring", entries: [{ ...opus({ effort: "xhigh", fastMode: false }), presetKeys: ["effort"] }] },
+          { role: "perf-issue", entries: [{ ...opus({ effort: "max" }), presetKeys: ["effort"] }] },
+          { role: "judgment and prose", entries: [opus({ effort: "high" })] },
           { role: "hillclimb", entries: [sol()] },
           { role: "swarm workers", entries: [inherit] },
-          { role: "escalation", entries: [opus({ effort: "high" })] },
-          { role: "interrogate reviewers", entries: [sol({ reasoningEffort: "high" }), opus({ effort: "high" })] },
+          { role: "escalation", entries: [{ ...opus({ effort: "high" }), presetKeys: ["effort"] }] },
+          {
+            role: "interrogate reviewers",
+            entries: [
+              { ...sol({ reasoningEffort: "high" }), presetKeys: ["reasoningEffort"] },
+              { ...opus({ effort: "high" }), presetKeys: ["effort"] },
+            ],
+          },
         ],
       }),
     );
@@ -1196,6 +1203,7 @@ describe("effort stepping", () => {
       fastMode: false,
     });
     assert.deepEqual(roleOf(up, "perf-issue")["delegates"][0]["target"]["options"], { effort: "max" });
+    assert.deepEqual(roleOf(up, "judgment and prose")["delegates"][0]["target"]["options"], { effort: "high" });
     assert.equal(roleOf(up, "hillclimb")["delegates"][0]["target"]["options"], undefined);
     assert.equal(roleOf(up, "swarm workers")["delegates"][0]["inheritParent"], true);
     assert.deepEqual(roleOf(up, "escalation")["delegates"][0]["target"]["options"], { effort: "high" });
@@ -1204,7 +1212,11 @@ describe("effort stepping", () => {
       [{ reasoningEffort: "high" }, { effort: "high" }],
     );
 
-    const downTwo = ok(await resolve({ roles: ["bug-fix", "feature, refactoring"], effortStep: -2 }));
+    const downOne = ok(await resolve({ roles: ["perf-issue", "judgment and prose"], effortStep: -1 }));
+    assert.deepEqual(roleOf(downOne, "perf-issue")["delegates"][0]["target"]["options"], { effort: "xhigh" });
+    assert.deepEqual(roleOf(downOne, "judgment and prose")["delegates"][0]["target"]["options"], { effort: "high" });
+
+    const downTwo = ok(await resolve({ roles: ["bug-fix", "feature, refactoring", "perf-issue"], effortStep: -2 }));
     assert.deepEqual(roleOf(downTwo, "bug-fix")["delegates"][0]["target"]["options"], {
       reasoningEffort: "low",
       serviceTier: "priority",
@@ -1213,10 +1225,12 @@ describe("effort stepping", () => {
       effort: "medium",
       fastMode: false,
     });
+    assert.deepEqual(roleOf(downTwo, "perf-issue")["delegates"][0]["target"]["options"], { effort: "high" });
 
-    const downThree = ok(await resolve({ roles: ["bug-fix", "feature, refactoring"], effortStep: -3 }));
+    const downThree = ok(await resolve({ roles: ["bug-fix", "feature, refactoring", "perf-issue"], effortStep: -3 }));
     assert.equal(roleOf(downThree, "bug-fix")["delegates"][0]["target"]["options"]["reasoningEffort"], "low");
     assert.equal(roleOf(downThree, "feature, refactoring")["delegates"][0]["target"]["options"]["effort"], "low");
+    assert.equal(roleOf(downThree, "perf-issue")["delegates"][0]["target"]["options"]["effort"], "medium");
 
     const stored = ok(await read())["global"]["roles"].find((role: Json) => role["role"] === "bug-fix");
     assert.equal(stored["entries"][0]["options"]["reasoningEffort"], "high");
@@ -1242,15 +1256,39 @@ describe("effort stepping", () => {
         set: [
           {
             role: "bug-fix",
-            entries: [{ use: "model", providerInstanceId: "opencode", model: "opencode/deepseek-v4.1-flash-free", options: { variant: "high" } }],
+            entries: [
+              {
+                use: "model",
+                providerInstanceId: "opencode",
+                model: "opencode/deepseek-v4.1-flash-free",
+                options: { variant: "high" },
+                presetKeys: ["variant"],
+              },
+            ],
           },
           {
             role: "perf-issue",
-            entries: [{ use: "model", providerInstanceId: "antigravityTest", model: "gemini-carbon", options: { thought_level: "high" } }],
+            entries: [
+              {
+                use: "model",
+                providerInstanceId: "antigravityTest",
+                model: "gemini-carbon",
+                options: { thought_level: "high" },
+                presetKeys: ["thought_level"],
+              },
+            ],
           },
           {
             role: "hillclimb",
-            entries: [{ use: "model", providerInstanceId: "claudeAgent", model: "claude-fable-5-1", options: { effort: "high" } }],
+            entries: [
+              {
+                use: "model",
+                providerInstanceId: "claudeAgent",
+                model: "claude-fable-5-1",
+                options: { effort: "high" },
+                presetKeys: ["effort"],
+              },
+            ],
           },
         ],
       }),

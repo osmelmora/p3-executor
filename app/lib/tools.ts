@@ -162,7 +162,7 @@ export const modelsRouter = router(
       {
         title: "Resolve p3 roles to delegate targets",
         description:
-          "Resolve roles to delegate_task targets for this session. Pass the current orchestrator_capabilities result as `catalog` and, for project overrides, `project`. Optional `effortStep` (-3 to 1) shifts a non-panel, non-escalation role's reasoning option within the model's advertised low-to-xhigh ladder without changing stored choices. Project choices win role by role over global ones. A configured delegate gives `target` to pass as delegate_task target, or `inheritParent` to omit target. An invalid role lists problems and must not be delegated; nothing is substituted. setupRequired means no configuration exists yet.",
+          "Resolve roles to delegate_task targets for this session. Pass the current orchestrator_capabilities result as `catalog` and, for project overrides, `project`. Optional `effortStep` (-3 to 1) shifts each non-panel, non-escalation role's preset-managed reasoning option (`presetKeys`) within the model's advertised low-to-xhigh ladder (stepping down from preset max when negative) without changing stored choices or explicit non-preset pins. Project choices win role by role over global ones. A configured delegate gives `target` to pass as delegate_task target, or `inheritParent` to omit target. An invalid role lists problems and must not be delegated; nothing is substituted. setupRequired means no configuration exists yet.",
         input: ResolveInput,
         output: ResolveOutput,
         approval: never(),
