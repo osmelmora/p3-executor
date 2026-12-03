@@ -217,7 +217,7 @@ describe("bundled skills", async () => {
     assert.match(mode, /`task_status` is not `result_available`/);
     assert.match(mode, /Never poll `task_status` in a loop, sleep, or spawn a watcher to wait for a child\./);
     const callers = lines(/per p3-mode's Waiting on delegates/);
-    assert.ok(callers.length >= 15, `skills point at the wait rule (${callers.length})`);
+    assert.ok(callers.length >= 20, `skills point at the wait rule (${callers.length})`);
   });
 
   it("read scheduled-tick playbooks from Executor with a cold-turn prompt, never from the application's trunk", () => {
