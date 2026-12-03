@@ -39,9 +39,9 @@ If cost is the worry, say where the tokens go and how to spend fewer. p3-stack s
 
 ## Start a task with `$p3`
 
-`$p3` loads p3-mode, which matches the task to a playbook, copies the playbook's steps into the todo list, and runs the other skills as the steps need them. A step it skips stays in the list as `skip: <reason>`. A good prompt states the goal and how to tell it's done. It doesn't list skills, because a hand-written sequence tends to drop or reorder steps the playbook would keep. Read `references/prompting.md` before you help word one.
+`$p3` loads p3-mode, which matches the task to a playbook, copies the playbook's steps into the todo list, and runs the other skills as the steps need them. A good prompt states the goal and how to tell it's done. It doesn't list skills, because a hand-written sequence tends to drop or reorder steps the playbook would keep. Read `references/prompting.md` before you help word one.
 
-There are no mode toggles, so start each new task with `$p3`. Mid-chat, "new task" makes the mode match a fresh playbook. p3-mode already opens the briefs its playbook steps spawn with the **p3-agent** skill. To get the same style from a delegate of your own, open its brief with that skill, delivered as p3-mode's Skill delivery rules say.
+There are no mode toggles, so start each new task with `$p3`. Mid-chat, "new task" makes the mode match a fresh playbook. p3-mode already opens the briefs its playbook steps spawn with `worker.md` and the **p3-agent** skill. To get the same style from a delegate of your own, open its brief with them, delivered as p3-mode's Skill delivery rules say.
 
 ## Pick a skill
 
@@ -52,6 +52,7 @@ The default answer is `$p3`, which runs most of the others when its steps need t
 | Do any non-trivial task with rigor | `$p3` (**p3-mode**) |
 | Check that the agent understood their goal and the problem before it starts | **in-your-own-words** |
 | Get a prompt rewritten deeper, not bigger, before sending it: what a top professional would add, their raw material and methods, and an outside check. It returns the prompt and doesn't do the task | **sharpen** |
+| Learn the expert words for what they're building, including words borrowed from neighboring fields, with every cited source checked, and get their description rewritten with them | **reframe** |
 | Know how code works now, or where new code should live | **how** |
 | Know why code is shaped this way, or where a number came from | **why** |
 | Understand a change or subsystem, explained plainly | **teach** |
@@ -73,7 +74,7 @@ The default answer is `$p3`, which runs most of the others when its steps need t
 | Bring a verification skill and its feature map back in line with the app | **maintain-verification-skill** |
 | Formally verify a race, invariant, or other property that tests rarely reach | **create-formal-verification-skill** |
 | Bring a formal verification back in line after the code it covers changed, and learn whether a failure is drift or a bug | **maintain-formal-verification-skill** |
-| Show a PM or designer what the user sees as a chart checked by a TLA+ model, with the shortest path to each state that breaks a rule | **statechart** |
+| Show a TLA+ model or a Lean 4 proof as Mermaid charts, with the shortest path to each rule break or unproven gap | **statechart** |
 | Vet a performance number before reporting or acting on it | **benchmark-checklist** |
 | Run a large or cross-cutting change, or one to review after stepping away | **figure-it-out** |
 | Keep a decision log during a run, and review it afterward | **show-me-your-work** |
@@ -90,16 +91,15 @@ Close calls:
 
 - **how** explains what the code does. **why** explains the reasons. **teach** runs one or both and explains the result plainly.
 - **arena** gives every worker the same brief and merges the best parts. **swarm** splits work into slices or a race and returns one report.
-- **architect** implements right after it settles the design. Add "with checkpoint" to review the design before it writes code.
 - **interrogate** reviews the diff. **blast-radius** looks for breakage outside the diff and proves the one fact that makes the change safe.
 - **recall** rebuilds context across recent threads. **ketchup** covers only this thread since the user's last message. Resuming one specific thread, delegated task, or branch is the Session pickup playbook.
-- **figure-it-out** designs one rigorous run. The Orchestrate playbook runs a program that spans days and many PRs. The Autonomous run playbook drives one task to a finish condition.
+- **figure-it-out** designs one rigorous run. The Autonomous run playbook drives one task to a finish condition.
 
-**Not in p3-stack:** p3-stack has no orchestrate skill. Orchestrate is a p3-mode playbook.
+**Not in p3-stack:** p3-stack has no orchestrate skill.
 
 ## Playbooks and principles
 
-Playbooks are step lists inside p3-mode, not skills, so they aren't invoked by name. Inside `$p3`, describing the task picks one, and these phrases name one directly; the Playbooks section of the **p3-mode** skill lists every playbook and when it applies:
+Playbooks are step lists inside p3-mode, not skills, so they aren't invoked by name. Inside `$p3`, describing the task picks one, and these phrases name one directly; the Playbooks section of the **p3-mode** skill lists every playbook:
 
 - "babysit this pr" or "check on pr 123" runs Babysit. It drives the PR to merge-ready and stops there. It doesn't merge unless the user asks to merge, land, or ship.
 - "land the stack" runs Shipping. "take over this branch" runs Session pickup. "pause safely" runs Pause safely. "run the eval playbook" runs Eval.

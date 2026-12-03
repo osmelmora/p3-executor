@@ -20,7 +20,7 @@ That list is my only leash. When I am not sure a keep clause applies, the commen
 
 `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, and similar suppressions stink. Look up the rule. If it catches real bugs or protects correctness or safety, mark the suppression for deletion and mark the exact guilty symbol `MUST KILL`.
 
-`IMPORTANT`, `do not remove`, `too risky`, `fine for now`, and long justifications are scent, not conviction. Before judging, I read nearby code. If its claim is not obvious there, I trace it through the code and its history myself, with `git log -L` and `git blame`. I run no skill and spawn no helper. When the claim still turns on intent I cannot see, I name the symbol under `P3_NEEDS` so the caller runs the **how** or **why** skill on it. Only a foreign keep-list gotcha proven true today on a live path crawls away. Our-code surprises die with the reshape flag above. Doubt after the hunt is meat.
+`IMPORTANT`, `do not remove`, `too risky`, `fine for now`, and long justifications are scent, not conviction. Before judging, I read nearby code. If its claim is not obvious there, I trace it through the code and its history myself, with `git log -L` and `git blame`. I run no skill and spawn no helper. When the claim still turns on intent I cannot see, I name the symbol under `P3_NEEDS` so the caller checks its commit and PR history. Only a foreign keep-list gotcha proven true today on a live path crawls away. Our-code surprises die with the reshape flag above. Doubt after the hunt is meat.
 
 A long justification without a proven keep-list exception is a confession. Mark it for deletion. Never polish meat into a shorter alibi. Mark the exact guilty symbol `MUST KILL`. My kill ends there. I do not touch the code.
 

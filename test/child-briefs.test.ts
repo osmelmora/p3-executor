@@ -11,7 +11,6 @@ describe("briefs for a child with no Executor tools", async () => {
 
   it("keep every workflow skill with the parent", () => {
     assert.deepEqual([...parentOwned(skills)].sort(), [
-      "architect",
       "arena",
       "automate-me",
       "blast-radius",
@@ -25,12 +24,9 @@ describe("briefs for a child with no Executor tools", async () => {
       "p3-help",
       "p3-mode",
       "recall",
-      "reflect",
       "setup-p3",
       "show-me-your-work",
       "swarm",
-      "teach",
-      "why",
     ]);
   });
 
@@ -42,9 +38,10 @@ describe("briefs for a child with no Executor tools", async () => {
     }
   });
 
-  it("give a code worker the leaf contract and the transitive text of the skills it uses, without p3-mode", () => {
+  it("give a code worker worker.md, the leaf contract, and the transitive text of the skills it uses, without p3-mode", () => {
     const worker = brief("code-worker");
     assert.deepEqual(partNames(worker), [
+      "p3-mode/worker.md",
       "p3-agent",
       "principle-fix-root-causes",
       "principle-test-behavior-not-implementation",
@@ -55,50 +52,27 @@ describe("briefs for a child with no Executor tools", async () => {
       "principle-type-system-discipline",
       "principle-boundary-discipline",
       "typescript-best-practices/references/patterns.md",
-      "principle-encode-lessons-in-structure",
     ]);
     assert.deepEqual(auditBrief(worker, skills).keptByParent, [
-      "architect",
       "arena",
       "how",
       "interrogate",
       "no-comments",
       "p3-mode",
-      "reflect",
       "setup-p3",
       "show-me-your-work",
       "swarm",
-      "why",
     ]);
-  });
-
-  it("give an architect runner its template, the rationale template, and every principle it names, transitively", () => {
-    const runner = brief("architect-runner");
-    assert.deepEqual(partNames(runner), [
-      "architect/references/runner-prompt.md",
-      "architect/references/rationale-template.md",
-      "principle-separate-before-serializing-shared-state",
-      "principle-encode-lessons-in-structure",
-      "principle-boundary-discipline",
-      "principle-make-operations-idempotent",
-      "principle-laziness-protocol",
-      "principle-minimize-reader-load",
-      "principle-guard-the-context-window",
-    ]);
-    for (const named of principleNames(runner.parts[0]!.text)) assert.ok(partNames(runner).includes(named), `${named} is pasted`);
-    assert.deepEqual(auditBrief(runner, skills).keptByParent, ["architect", "arena"]);
-    assert.match(runner.parts[0]!.text, /You are one runner, a leaf\./);
-    assert.match(runner.parts[0]!.text, /Do not run architect, arena, how, or any other workflow skill, and do not delegate\./);
   });
 
   it("attach only files the template header or its dispatching skill tells the parent to attach", () => {
-    const dispatcher: Record<string, string> = { how: "how", why: "why", interrogate: "interrogate", reflect: "reflect", architect: "architect", "no-comments": "no-comments" };
+    const dispatcher: Record<string, string> = { "no-comments": "no-comments" };
     for (const entry of briefs.filter((candidate) => candidate.kind === "template")) {
       const [template, ...attachments] = entry.parts;
       const header = fileText(skills, template!.skill, template!.file).replace(templateBody(fileText(skills, template!.skill, template!.file)), "");
       const instructions = header + fileText(skills, dispatcher[template!.skill]!, "SKILL.md");
       for (const part of attachments.filter((candidate) => candidate.file !== "SKILL.md")) {
-        assert.ok(instructions.includes(part.file) || instructions.includes(part.file.replace(/sources\/[a-z-]+\.md$/, "sources/<source>.md")), `${entry.id}: ${part.file} is named where the parent builds the brief`);
+        assert.ok(instructions.includes(part.file), `${entry.id}: ${part.file} is named where the parent builds the brief`);
       }
     }
   });
@@ -111,10 +85,14 @@ describe("briefs for a child with no Executor tools", async () => {
       "principle-d",
       "principle-e",
     ]);
-    const runner = brief("architect-runner");
-    const withoutLaziness: Brief = { ...runner, parts: runner.parts.filter((part) => part.skill !== "principle-laziness-protocol") };
-    assert.deepEqual(auditBrief(withoutLaziness, skills).missing, ["principle-laziness-protocol"]);
-    const misnamed: Brief = { ...runner, parentWritten: `${runner.parentWritten}\n\nKeep it small, per the **minimize-reader-load** and **lazyness-protocol** principle skills.` };
+    const worker = brief("code-worker");
+    const withoutRootCauses: Brief = {
+      ...worker,
+      parentWritten: `${worker.parentWritten}\n\nFix the fault directly per the **fix-root-causes** principle skill.`,
+      parts: worker.parts.filter((part) => part.skill !== "principle-fix-root-causes"),
+    };
+    assert.deepEqual(auditBrief(withoutRootCauses, skills).missing, ["principle-fix-root-causes"]);
+    const misnamed: Brief = { ...worker, parentWritten: `${worker.parentWritten}\n\nKeep it small, per the **fix-root-causes** and **lazyness-protocol** principle skills.` };
     assert.deepEqual(auditBrief(misnamed, skills).missing, ["principle-lazyness-protocol"]);
   });
 
@@ -132,6 +110,7 @@ describe("the leaf contract", async () => {
   const skills = await loadSkills();
   const agent = fileText(skills, "p3-agent");
   const mode = fileText(skills, "p3-mode");
+  const workerRules = fileText(skills, "p3-mode", "worker.md");
 
   it("makes the worker a leaf that asks the parent instead of delegating or fetching", () => {
     assert.match(agent, /You are a leaf\./);
@@ -142,13 +121,14 @@ describe("the leaf contract", async () => {
     assert.doesNotMatch(agent, /omit `target`/);
   });
 
-  it("carries p3-mode's Comments rule verbatim", () => {
-    const comments = /## Comments\n\n(.+)\n/.exec(mode)![1]!;
-    assert.ok(agent.includes(`**Comments.** ${comments}`), "p3-agent copies the Comments section");
+  it("ships worker.md with operator rules pasted rather than read from disk", () => {
+    assert.match(workerRules, /You are working for the operator\./);
+    assert.match(workerRules, /paste this file at the top of its brief/);
+    assert.doesNotMatch(workerRules, /Read <path>\/worker\.md/);
   });
 
   it("is what p3-mode's Skill delivery tells the parent to open every leaf brief with, under every delivery mode", () => {
-    assert.match(mode, /\*\*Leaf briefs\.\*\* Open with the text of the \*\*p3-agent\*\* skill\./);
+    assert.match(mode, /\*\*Leaf briefs\.\*\* Open with `worker\.md` and the text of the \*\*p3-agent\*\* skill\./);
     assert.match(mode, /A leaf brief always carries text, whatever the child's provider, so it never needs Executor\./);
     assert.doesNotMatch(mode, /this file's Non-negotiables, Principles, Autonomy, Writing the reply, and Comments sections/);
   });

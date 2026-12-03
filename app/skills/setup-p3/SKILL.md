@@ -33,7 +33,7 @@ Ask plainly in the thread. A preset says how much reasoning setup proposes for e
 On a fresh scope, offer three ways to choose:
 
 - **This conversation's model everywhere.** Every role is `inherit-parent`. Panels get one `inherit-parent` entry. Cheapest to set up; panels and the decision-trail review lose cross-model review, and p3 says so when it happens.
-- **By group.** One choice per group, then edits to single roles. Code: `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, `swarm workers`. Judgment: `judgment and prose`, `how explainer`, `why synthesizer`, `reflect tooling`, `reflect judgment, divergent, synthesizer`. Hardest: `hardest tasks`. Explorers: `how explorer`, `why investigators`. Panels: `arena runners`, `arena cross-judge pool`, `architect runners`, `interrogate reviewers`.
+- **By group.** One choice per group, then edits to single roles. Code: `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, `swarm workers`. Judgment: `judgment and prose`. Panels: `arena runners`, `arena cross-judge pool`, `interrogate reviewers`.
 - **Role by role.**
 
 Each answer is `inherit-parent` or a `providerInstanceId` and model id from the catalog. A panel is a list. Each entry runs one delegate, `inherit-parent` entries included, so the list length is the fan-out. Suggest one entry per usable provider instance for panels, since review signal comes from model diversity, and let the user pick each model. `arena cross-judge pool` is also a list, but Arena runs one judge. It tries only entries on a provider other than the parent's, in list order, so order it by preference. An `inherit-parent` entry never judges.
@@ -78,7 +78,7 @@ The app checks every entry against the catalog: the provider instance can run a 
 
 ### 8. Skill delivery (optional)
 
-A child can read p3 skills through the Executor `skills` tool only when its provider gives it Executor tools. Leaf briefs always carry pasted text, so this setting matters only for coordinating children, such as Autopilot owners and Orchestrate sub-coordinators. If the user knows which provider instances give children Executor tools, save `skillDelivery` entries (`executor-read` or `inline`) with `models.write`. Unknown is fine: p3-mode's Skill delivery detects it on first use and saves it then.
+A child can read p3 skills through the Executor `skills` tool only when its provider gives it Executor tools. Leaf briefs always carry pasted text, so this setting matters only for coordinating children, such as Autopilot owners. If the user knows which provider instances give children Executor tools, save `skillDelivery` entries (`executor-read` or `inline`) with `models.write`. Unknown is fine: p3-mode's Skill delivery detects it on first use and saves it then.
 
 ### 9. Confirm
 

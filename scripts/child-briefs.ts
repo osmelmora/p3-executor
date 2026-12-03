@@ -187,14 +187,7 @@ const template = (skills: Skills, skill: string, file: string): Part => ({
 /** The briefs a parent sends: one realistic code worker, and every template path in the bundle. */
 export const walkthroughBriefs = (skills: Skills): Brief[] => {
   const owned = parentOwned(skills);
-  const runner = template(skills, "architect", "references/runner-prompt.md");
-  const runnerPrinciples = leafParts(
-    skills,
-    references(runner.text, "architect", skills)
-      .filter((ref): ref is Extract<Ref, { kind: "skill" }> => ref.kind === "skill" && ref.name.startsWith("principle-"))
-      .map((ref) => ({ skill: ref.name })),
-  ).map((part) => ({ ...part, label: part.label === "seed" ? "principle the runner prompt names" : part.label }));
-  const reflectTarget: Part = { ...attach(skills, "swarm", "SKILL.md", "target skill text a reviewer routed to, as data"), data: true };
+  const workerRules = attach(skills, "p3-mode", "worker.md", "operator rules (p3-mode Skill delivery)");
   const briefs: Brief[] = [
     {
       id: "code-worker",
@@ -207,90 +200,27 @@ export const walkthroughBriefs = (skills: Skills): Brief[] => {
         "Report. The fields the p3-agent contract lists, plus the failing-then-passing test output.",
         "The parent keeps. Reviewing your diff, the unslop pass and comment pass before commit, verifying on the CLI surface, and opening the PR.",
       ].join("\n\n"),
-      parts: leafParts(skills, [
-        { skill: "p3-agent" },
-        { skill: "principle-fix-root-causes" },
-        { skill: "principle-test-behavior-not-implementation" },
-        { skill: "principle-prove-it-works" },
-        { skill: "principle-model-the-domain" },
-        { skill: "typescript-best-practices" },
-        { skill: "tdd" },
-      ]),
-      parentKeeps: ["diff review", "unslop", "no-comments", "surface verification", "opening a PR"],
-    },
-    {
-      id: "architect-runner",
-      role: "architect runners panel seat on claudeAgent/claude-opus-5-5, no Executor tools",
-      kind: "template",
-      parentWritten: [
-        "Task. Sketch the module that schedules retries for outbound webhooks: per-endpoint backoff, a dead-letter state, and idempotent redelivery.",
-        "Grounding. The how explanation of `src/webhooks/` from Phase A, pasted below the line.",
-        "Working directory. /tmp/arena-webhook-retries/candidate-2/. Write the sketch to `sketch.ts` and the rationale to `rationale.md` there.",
-      ].join("\n\n"),
-      parts: [runner, attach(skills, "architect", "references/rationale-template.md", "runner prompt header"), ...runnerPrinciples],
-      parentKeeps: ["grounding (how, why)", "other runners", "red-flag screening", "arena synthesis", "implementation"],
-    },
-    {
-      id: "how-explorer",
-      role: "how explorer",
-      kind: "template",
-      parentWritten: "Question and exploration angle filled into the template's placeholders.",
-      parts: [template(skills, "how", "references/explorer-prompt.md")],
-      parentKeeps: ["angles", "explainer"],
-    },
-    {
-      id: "how-explainer",
-      role: "how explainer",
-      kind: "template",
-      parentWritten: "Question and every explorer's findings filled into the template's placeholders.",
-      parts: [template(skills, "how", "references/explainer-prompt.md")],
-      parentKeeps: ["presentation"],
-    },
-    {
-      id: "why-investigator",
-      role: "why investigators (source control)",
-      kind: "template",
-      parentWritten: "Question and code anchor filled into the template's placeholders.",
       parts: [
-        template(skills, "why", "references/investigator-prompt.md"),
-        attach(skills, "why", "references/sources/code-archaeology.md", "category playbook the header names"),
-        attach(skills, "why", "references/sources/incident-postmortem.md", "defensive-code playbook the header names"),
+        workerRules,
+        ...leafParts(skills, [
+          { skill: "p3-agent" },
+          { skill: "principle-fix-root-causes" },
+          { skill: "principle-test-behavior-not-implementation" },
+          { skill: "principle-prove-it-works" },
+          { skill: "principle-model-the-domain" },
+          { skill: "typescript-best-practices" },
+          { skill: "tdd" },
+        ]),
       ],
-      parentKeeps: ["coverage map", "synthesizer"],
-    },
-    {
-      id: "why-synthesizer",
-      role: "why synthesizer",
-      kind: "template",
-      parentWritten: "Question, code anchor, findings, and skipped sources filled into the template's placeholders.",
-      parts: [template(skills, "why", "references/synthesizer-prompt.md"), attach(skills, "why", "references/epistemics.md", "framework the header names")],
-      parentKeeps: ["presentation"],
-    },
-    ...(["judgment-reviewer", "tooling-reviewer", "divergent-reviewer"] as const).map(
-      (name): Brief => ({
-        id: `reflect-${name}`,
-        role: name.startsWith("tooling") ? "reflect tooling" : "reflect judgment, divergent, synthesizer",
-        kind: "template",
-        parentWritten: "Thread id substituted where marked.",
-        parts: [template(skills, "reflect", `references/${name}.md`)],
-        parentKeeps: ["synthesis", "applying edits"],
-      }),
-    ),
-    {
-      id: "reflect-synthesizer",
-      role: "reflect judgment, divergent, synthesizer",
-      kind: "template",
-      parentWritten: "Each reviewer's output inlined where marked.",
-      parts: [template(skills, "reflect", "references/synthesizer.md"), reflectTarget],
-      parentKeeps: ["structural check", "user approval", "applying edits"],
+      parentKeeps: ["diff review", "unslop", "no-comments", "surface verification", "opening a PR"],
     },
     {
       id: "comment-sicko",
       role: "judgment and prose (no-comments)",
       kind: "template",
       parentWritten: "Scope: the diff of fix/parse-duration against main.",
-      parts: [template(skills, "no-comments", "references/comment-sicko.md")],
-      parentKeeps: ["deletions", "how/why on P3_NEEDS symbols", "fixes"],
+      parts: [template(skills, "no-comments", "references/comment-sicko.md"), workerRules],
+      parentKeeps: ["deletions", "why on P3_NEEDS symbols", "fixes"],
     },
   ];
   for (const brief of briefs) {

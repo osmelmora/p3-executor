@@ -34,7 +34,7 @@ export const bundleFiles = (): BundleFile[] =>
     .sort((a, b) => a.path.localeCompare(b.path));
 
 const allowedTop = new Set(["index.ts", "package.json", "LICENSE", "NOTICE.md", "lib", "migrations", "skills"]);
-const allowedExtension = /\.(ts|json|sql|md|tsv|sh|mjs|tla|cfg|mmd)$/;
+const allowedExtension = /\.(ts|json|sql|md|tsv|sh|mjs|tla|cfg|mmd|lean)$/;
 /** Files that ship without an extension: the license, and the statechart launcher, a POSIX shell script. */
 const extensionless = new Set(["LICENSE", "skills/statechart/scripts/statechart"]);
 const secretPatterns: readonly [string, RegExp][] = [

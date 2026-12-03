@@ -28,15 +28,9 @@ Every skill named in p3 text (the **how** skill, **arena**, the **unslop** skill
 @@ end
 
 @@ executor
-A p3 skill lives in this Executor app's source, so the fix is a change there, and deploying it waits for the user (Always pause).
+so it reads p3 skills and calls `models.resolve` itself. Give that job only to a delegate whose `skillDelivery` is `executor-read` or `unknown`. Its brief opens with `worker.md` and names the app slug, the `project` key, its workspace, the steps it owns, and the roles it may delegate. It includes this text: "Read the p3-mode skill with the Executor `skills` tool, `{app: "<app slug>", name: "p3-mode"}`, and follow its Coordinating child branch. If you cannot call the Executor `skills` tool, do no work and reply exactly `P3_SKILLS_UNAVAILABLE`."
 @@ local
-A p3 skill is installed from the p3 source repository, so the fix is a change there, and reinstalling it waits for the user. Never edit the installed copy, because the next install replaces it.
-@@ end
-
-@@ executor
-so it reads p3 skills and calls `models.resolve` itself. Give that job only to a delegate whose `skillDelivery` is `executor-read` or `unknown`. Its brief names the app slug, the `project` key, its workspace, the steps it owns, and the roles it may delegate. It includes this text: "Read the p3-mode skill with the Executor `skills` tool, `{app: "<app slug>", name: "p3-mode"}`, and follow its Coordinating child branch. If you cannot call the Executor `skills` tool, do no work and reply exactly `P3_SKILLS_UNAVAILABLE`."
-@@ local
-so it reads p3 skills and calls `models.resolve` itself. Give that job to a delegate unless its saved `skillDelivery` is `inline`. Its brief names the skills root as an absolute path, the `project` key, its workspace, the steps it owns, and the roles it may delegate. It includes this text: "Read `<skills root>/p3-mode/SKILL.md` and follow its Coordinating child branch. If you cannot read that file or run its model command, do no work and reply exactly `P3_SKILLS_UNAVAILABLE`."
+so it reads p3 skills and calls `models.resolve` itself. Give that job to a delegate unless its saved `skillDelivery` is `inline`. Its brief opens with `worker.md` and names the skills root as an absolute path, the `project` key, its workspace, the steps it owns, and the roles it may delegate. It includes this text: "Read `<skills root>/p3-mode/SKILL.md` and follow its Coordinating child branch. If you cannot read that file or run its model command, do no work and reply exactly `P3_SKILLS_UNAVAILABLE`."
 @@ end
 
 @@ executor
@@ -71,32 +65,6 @@ so it never needs the skills root.
 The user's role choices live in the p3 Executor app, saved by **setup-p3**. They choose child models only. This conversation's model never changes. Executor cannot see T3's providers. It checks the catalog you pass,
 @@ local
 The user's role choices live in a file on this machine, saved by **setup-p3** through the model command (Loading p3 skills). They choose child models only. This conversation's model never changes. The command cannot see T3's providers. It checks the catalog you pass,
-@@ end
-
-## p3-mode/playbooks/multi-phase-plan.md
-
-@@ executor
-The program runs p3-mode's `playbooks/<execution playbook>.md` from the p3 Executor app.
-@@ local
-The program runs p3-mode's `playbooks/<execution playbook>.md` from the local p3 install.
-@@ end
-
-@@ executor
-- [ ] Read these from the p3 Executor app at program start, and re-read them at every tick:
-@@ local
-- [ ] Read these from the local p3 install at program start, and re-read them at every tick:
-@@ end
-
-@@ executor
-A changed `revision` means the app was redeployed. Follow the new text.
-@@ local
-A changed `version` in the install manifest means p3 was reinstalled. Follow the new text.
-@@ end
-
-@@ executor
-filled in with the app slug, `playbooks/
-@@ local
-filled in with the skills root, `playbooks/
 @@ end
 
 ## p3-mode/playbooks/authoring-a-skill.md
@@ -207,7 +175,7 @@ A p3 skill is edited in the p3 source repository and reaches agents only after a
 ## statechart/SKILL.md
 
 @@ executor
-The command is TypeScript bundled with this skill. Executor returns each file as text and never runs it. Read every file under `scripts/` from this app with `{app, name: "statechart", file}`: `scripts/ir.ts`, `scripts/package.json`, `scripts/pipeline.ts`, `scripts/run.ts`, `scripts/statechart`, `scripts/statechart.ts`, `scripts/worker.ts`, `scripts/backends/cfg.ts`, `scripts/backends/mermaid.ts`, `scripts/backends/plain-text.ts`, `scripts/backends/report.ts`, `scripts/frontends/config.ts`, `scripts/frontends/dot.ts`, `scripts/frontends/marks.ts`, `scripts/frontends/messages.ts`, `scripts/frontends/spec.ts`, `scripts/frontends/trace.ts`, `scripts/frontends/value.ts`, `scripts/frontends/verdict.ts`, `scripts/frontends/view.ts`, `scripts/passes/annotate.ts`, `scripts/passes/label.ts`, `scripts/passes/lift.ts`, `scripts/passes/loop-check.ts`, `scripts/passes/paths.ts`, `scripts/passes/reach.ts`, `scripts/passes/region-check.ts`, and `scripts/passes/regions.ts`. Save them in one directory outside the repository, such as `${TMPDIR:-/tmp}/p3/statechart/`, under the same relative paths, because the files import each other. `<scripts dir>` is the `scripts/` directory inside it.
+The command is TypeScript bundled with this skill. Executor returns each file as text and never runs it. Read every file under `scripts/` from this app with `{app, name: "statechart", file}`: `scripts/backends/cfg.ts`, `scripts/backends/mermaid.ts`, `scripts/backends/plain-text.ts`, `scripts/backends/report.ts`, `scripts/frontends/config.ts`, `scripts/frontends/dot.ts`, `scripts/frontends/marks.ts`, `scripts/frontends/messages.ts`, `scripts/frontends/spec.ts`, `scripts/frontends/trace.ts`, `scripts/frontends/value.ts`, `scripts/frontends/verdict.ts`, `scripts/frontends/view.ts`, `scripts/ir.ts`, `scripts/janitor.ts`, `scripts/kill.ts`, `scripts/lean/Extract.lean`, `scripts/lean/backends/lemma-chart.ts`, `scripts/lean/backends/mermaid.ts`, `scripts/lean/backends/proof-chart.ts`, `scripts/lean/backends/report.ts`, `scripts/lean/frontends/facts.ts`, `scripts/lean/frontends/view.ts`, `scripts/lean/ir.ts`, `scripts/lean/passes/attribute.ts`, `scripts/lean/passes/blocks.ts`, `scripts/lean/passes/budget.ts`, `scripts/lean/passes/check.ts`, `scripts/lean/passes/contract.ts`, `scripts/lean/passes/fold.ts`, `scripts/lean/passes/inline.ts`, `scripts/lean/passes/mark.ts`, `scripts/lean/passes/reduce.ts`, `scripts/lean/passes/trust.ts`, `scripts/lean/passes/view-lemmas.ts`, `scripts/lean/pipeline.ts`, `scripts/lean/run.ts`, `scripts/lean/toolchain.ts`, `scripts/package.json`, `scripts/passes/annotate.ts`, `scripts/passes/label.ts`, `scripts/passes/lift.ts`, `scripts/passes/loop-check.ts`, `scripts/passes/paths.ts`, `scripts/passes/reach.ts`, `scripts/passes/region-check.ts`, `scripts/passes/regions.ts`, `scripts/pipeline.ts`, `scripts/run.ts`, `scripts/statechart`, `scripts/statechart.ts`, and `scripts/worker.ts`. Save them in one directory outside the repository, such as `${TMPDIR:-/tmp}/p3/statechart/`, under the same relative paths, because the files import each other. `<scripts dir>` is the `scripts/` directory inside it.
 @@ local
 The command is TypeScript in this skill's `scripts/` directory, which is `<scripts dir>`.
 @@ end
@@ -234,46 +202,4 @@ names the skills root, the `project` key
 You need no Executor tools and no local p3 skills, because
 @@ local
 You need no p3 skills on disk, because
-@@ end
-
-## reflect/references/judgment-reviewer.md
-
-@@ executor
-an Executor `skills` tool read of it (`{app, name}` or `{app, name, file}`), a file read
-@@ local
-a file read
-@@ end
-
-@@ executor
-, or the skill's name for one read from Executor)
-@@ local
-)
-@@ end
-
-## reflect/references/tooling-reviewer.md
-
-@@ executor
-an Executor `skills` tool read of it (`{app, name}` or `{app, name, file}`), a file read
-@@ local
-a file read
-@@ end
-
-@@ executor
-, or the skill's name for one read from Executor)
-@@ local
-)
-@@ end
-
-## reflect/references/divergent-reviewer.md
-
-@@ executor
-an Executor `skills` tool read of it (`{app, name}` or `{app, name, file}`), a file read
-@@ local
-a file read
-@@ end
-
-@@ executor
-, or the skill's name for one read from Executor)
-@@ local
-)
 @@ end

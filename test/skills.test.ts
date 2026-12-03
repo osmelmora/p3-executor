@@ -31,8 +31,8 @@ describe("bundled skills", async () => {
 
   it("load through the framework's packaged-skill loader, one per skills/ directory", () => {
     assert.deepEqual([...names].sort(), [...skillDirs].sort());
-    assert.equal(catalog.length, 59);
-    for (const required of ["p3-mode", "setup-p3", "p3-agent", "p3-help", "principle-prove-it-works"]) {
+    assert.equal(catalog.length, 60);
+    for (const required of ["p3-mode", "setup-p3", "p3-agent", "p3-help", "principle-prove-it-works", "reframe"]) {
       assert.ok(names.has(required), `${required} is bundled`);
     }
   });
@@ -135,9 +135,19 @@ describe("bundled skills", async () => {
   it("route every p3-mode playbook entry to a bundled playbook", () => {
     const mode = catalog.find((skill) => skill.name === "p3-mode")!;
     const document = mode.files.find((file) => file.path === "SKILL.md")!.content;
-    const listed = [...document.matchAll(/`(playbooks\/[a-z-]+\.md)`/g)].map((match) => match[1]!);
+    const section = document.slice(document.indexOf("## Playbooks"));
+    const listLine = section.trim().split("\n").at(-1)!.replace(/\.$/, "");
+    const listed = listLine.split(", ").map((title) => `playbooks/${title.toLowerCase().replace(/\s+/g, "-")}.md`);
     const shipped = mode.files.filter((file) => file.path.startsWith("playbooks/")).map((file) => file.path);
     assert.deepEqual([...new Set(listed)].sort(), shipped.sort());
+  });
+
+  it("list every statechart script file in statechart/SKILL.md for Executor copy-out", () => {
+    const statechart = catalog.find((skill) => skill.name === "statechart")!;
+    const document = statechart.files.find((file) => file.path === "SKILL.md")!.content;
+    const shipped = statechart.files.filter((file) => file.path.startsWith("scripts/")).map((file) => file.path).sort();
+    const missing = shipped.filter((path) => !document.includes(`\`${path}\``));
+    assert.deepEqual(missing, []);
   });
 
   it("ship one native p3 wrapper skill that loads the bundled router under the default slug", async () => {
@@ -198,14 +208,16 @@ describe("bundled skills", async () => {
   it("route every delegate wait through p3-mode's Waiting on delegates, never polling task_status or launching parallel waits", () => {
     assert.deepEqual(lines(/[Dd]rain(ed)? (?:it |them |results |the candidates |background work )?with `task_status`|`task_status` until|poll(?:ing)? (?:for|until) (?:every |each )?(?:worker|delegate|child|task)/), []);
     assert.deepEqual(lines(/completion wakes? \(p3-mode|when T3 wakes this thread for it/), [], "callers defer to the rule instead of restating the wake path");
-    assert.deepEqual(lines(/mode: "wait"/), ["p3-mode/SKILL.md:115"], "only the rule itself names mode: \"wait\"");
+    const waitLines = lines(/mode: "wait"/);
+    assert.equal(waitLines.length, 1, "only the rule itself names mode: \"wait\"");
+    assert.ok(waitLines[0]!.startsWith("p3-mode/SKILL.md:"), `unexpected mode: "wait" in ${waitLines[0]}`);
     const mode = catalog.find((skill) => skill.name === "p3-mode")!.files.find((file) => file.path === "SKILL.md")!.content;
     for (const branch of ["**Stay in the turn**", "**Fall back to ending the turn**", "**End the turn**"]) assert.ok(mode.includes(branch), `rule has the ${branch} branch`);
     assert.match(mode, /Call `t3_thread_wait` on each `childThreadId` in turn/);
     assert.match(mode, /`task_status` is not `result_available`/);
     assert.match(mode, /Never poll `task_status` in a loop, sleep, or spawn a watcher to wait for a child\./);
     const callers = lines(/per p3-mode's Waiting on delegates/);
-    assert.ok(callers.length >= 20, `skills point at the wait rule (${callers.length})`);
+    assert.ok(callers.length >= 15, `skills point at the wait rule (${callers.length})`);
   });
 
   it("read scheduled-tick playbooks from Executor with a cold-turn prompt, never from the application's trunk", () => {
@@ -216,7 +228,7 @@ describe("bundled skills", async () => {
     for (const part of ['{app: "<app slug>", name: "p3-mode"}', 'file: "<playbook path>"', "expectedProfileRevision", "repository <absolute path>", "delegated task ids in <path>"]) {
       assert.ok(prompt.includes(part), `tick prompt carries ${part}`);
     }
-    for (const playbook of ["autopilot-full", "autopilot-stack", "orchestrate", "multi-phase-plan"]) {
+    for (const playbook of ["autopilot-full", "autopilot-stack"]) {
       const text = catalog.find((skill) => skill.name === "p3-mode")!.files.find((file) => file.path === `playbooks/${playbook}.md`)!.content;
       assert.match(text, /schedule_task/, `${playbook} arms a tick`);
       assert.match(text, /p3-mode's Scheduled ticks prompt/, `${playbook} uses the cold-turn prompt`);
