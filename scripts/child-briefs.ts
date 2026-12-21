@@ -1,6 +1,5 @@
 /**
- * Child-brief walkthroughs for a child with no Executor tools. Each brief is assembled from the skills the
- * framework serves, the way p3-mode's Skill delivery says, then audited: every skill and file its text names
+ * Child-brief walkthroughs. Each brief is assembled from `skills/` the way p3-mode's Skill delivery says, then audited: every skill and file its text names
  * must be pasted into it or kept by the parent, and no sentence may tell the child to read something it lacks.
  *
  *   node --import tsx scripts/child-briefs.ts                # summary table
@@ -9,20 +8,13 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { host } from "../test/harness.ts";
+import { parseSkills, type Skill } from "./skills.ts";
 
-export type Skill = { name: string; files: { path: string; content: string }[] };
 export type Skills = ReadonlyMap<string, Skill>;
-
-export const loadSkills = async (): Promise<Skills> => {
-  const reply = await host().send({ operation: "skills" });
-  if (!reply.ok) throw new Error(JSON.stringify(reply.error));
-  return new Map((reply.value as Skill[]).map((skill) => [skill.name, skill]));
-};
 
 export const fileText = (skills: Skills, skill: string, file = "SKILL.md"): string => {
   const found = skills.get(skill)?.files.find((entry) => entry.path === file);
-  if (found === undefined) throw new Error(`${skill}/${file} is not bundled`);
+  if (found === undefined) throw new Error(`${skill}/${file} does not ship`);
   return found.content;
 };
 
@@ -62,7 +54,7 @@ export const principleNames = (text: string): string[] =>
 
 /**
  * Skills and files a text names, in the forms p3 text uses. `owner` resolves skill-relative paths. A named
- * principle is a reference even when it is not bundled, so the audit reports it missing instead of dropping it.
+ * principle is a reference even when it does not ship, so the audit reports it missing instead of dropping it.
  */
 export const references = (text: string, owner: string, skills: Skills): Ref[] => {
   const found = new Map<string, Ref>();
@@ -80,7 +72,7 @@ export const references = (text: string, owner: string, skills: Skills): Ref[] =
   return [...found.values()];
 };
 
-/** Sentences that tell the reader to read, run, or load a skill or file, or to use Executor. */
+/** Sentences that tell the reader to read, run, or load a skill or file. */
 const instructions = (text: string): string[] =>
   text
     .split(/(?<=[.!?])\s+|\n+/)
@@ -135,8 +127,8 @@ export const auditBrief = (brief: Brief, skills: Skills): Audit => {
     }
     for (const sentence of instructions(text)) {
       const lacking = references(sentence, owner, skills).filter((ref) => !pasted.has(refId(ref)));
-      const usesExecutor = /\b(?:read|call|use|load)\b[^.]*\bExecutor\b/i.test(sentence) && !/\bno Executor\b/i.test(sentence);
-      if (lacking.length > 0 || usesExecutor) unavailableReads.push(sentence.trim());
+      const needsInstall = /<skills root>|\bmodel command\b/.test(sentence);
+      if (lacking.length > 0 || needsInstall) unavailableReads.push(sentence.trim());
     }
   }
   return {
@@ -188,7 +180,7 @@ export const walkthroughBriefs = (skills: Skills): Brief[] => {
   const briefs: Brief[] = [
     {
       id: "code-worker",
-      role: "bug-fix code worker on claudeAgent/claude-opus-5-5, no Executor tools",
+      role: "bug-fix code worker on claudeAgent/claude-opus-5-5",
       kind: "leaf",
       parentWritten: [
         "Role. You are the `bug-fix` code worker. Your task: make `parseDuration(\"1h30m\")` in `src/time/duration.ts` return 5400 seconds; it returns 90 because unit suffixes after the first are ignored. The parent reproduced it and traced the root cause to the tokenizer loop.",
@@ -253,7 +245,7 @@ const render = (brief: Brief, audit: Audit): string =>
   ].join("\n");
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const skills = await loadSkills();
+  const skills = parseSkills();
   const out = process.argv.indexOf("--write") === -1 ? undefined : process.argv[process.argv.indexOf("--write") + 1];
   if (out !== undefined) mkdirSync(out, { recursive: true });
   const rows = walkthroughBriefs(skills).map((brief) => {

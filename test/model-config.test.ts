@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { describe, it } from "node:test";
-import { normalizeProjectKey } from "../app/lib/model-config.ts";
-import { appDir, host, liveCatalog } from "./harness.ts";
+import { normalizeProjectKey } from "../skills/p3-mode/scripts/lib/model-config.ts";
+import { liveCatalog, modelChoices } from "./harness.ts";
 import { invalidPorts, sweep } from "./remote-sweep.ts";
 
 type Json = Record<string, any>;
@@ -28,10 +26,10 @@ const opus = (options: Json = {}) => ({
 const inherit = { use: "inherit-parent" };
 
 const setup = () => {
-  const app = host();
-  const write = (input: Json) => app.call("models.write", "mutation", { catalog: liveCatalog(), ...input });
-  const read = (input: Json = {}) => app.call("models.read", "query", input);
-  const resolve = (input: Json = {}) => app.call("models.resolve", "query", { catalog: liveCatalog(), ...input });
+  const app = modelChoices();
+  const write = (input: Json) => app.call("models.write", { catalog: liveCatalog(), ...input });
+  const read = (input: Json = {}) => app.call("models.read", input);
+  const resolve = (input: Json = {}) => app.call("models.resolve", { catalog: liveCatalog(), ...input });
   return { app, write, read, resolve };
 };
 
@@ -40,19 +38,6 @@ const roleOf = (resolution: Json, role: string): Json => {
   assert.ok(found, `role ${role} missing from resolution`);
   return found;
 };
-
-describe("app surface", () => {
-  it("exposes read and resolve as queries and write as a mutation", async () => {
-    const { app } = setup();
-    const catalog = ok(await app.send({ operation: "inspect" }));
-    const tools = catalog["tools"].map((tool: Json) => [tool["name"], tool["readOnly"] === true]);
-    assert.deepEqual(tools, [
-      ["models.read", true],
-      ["models.write", false],
-      ["models.resolve", true],
-    ]);
-  });
-});
 
 describe("first use", () => {
   it("reports setup required and every role unset before anything is saved", async () => {
@@ -189,10 +174,10 @@ describe("the catalog orchestrator_capabilities returned on 2026-10-10, unmodifi
     JSON.parse(readFileSync(new URL("./fixtures/live-capabilities.json", import.meta.url), "utf8")) as Json;
 
   it("saves and resolves exact provider-specific values, booleans, and inheritance", async () => {
-    const app = host();
+    const app = modelChoices();
     const catalog = captured();
     ok(
-      await app.call("models.write", "mutation", {
+      await app.call("models.write", {
         catalog,
         expectedRevision: 0,
         set: [
@@ -209,7 +194,7 @@ describe("the catalog orchestrator_capabilities returned on 2026-10-10, unmodifi
         ],
       }),
     );
-    const resolution = ok(await app.call("models.resolve", "query", { catalog, roles: ["interrogate reviewers", "judgment and prose"] }));
+    const resolution = ok(await app.call("models.resolve", { catalog, roles: ["interrogate reviewers", "judgment and prose"] }));
     assert.equal(resolution["ok"], true);
     assert.deepEqual(roleOf(resolution, "interrogate reviewers")["delegates"].map((d: Json) => d["target"] ?? d["runsOn"]), [
       { providerInstanceId: "codex", model: "gpt-6.1-sol", options: { reasoningEffort: "ultra", serviceTier: "priority" } },
@@ -223,9 +208,9 @@ describe("the catalog orchestrator_capabilities returned on 2026-10-10, unmodifi
   });
 
   it("rejects its disabled providers and the values a sibling model lacks", async () => {
-    const app = host();
+    const app = modelChoices();
     const error = failure(
-      await app.call("models.write", "mutation", {
+      await app.call("models.write", {
         catalog: captured(),
         set: [
           { role: "bug-fix", entries: [{ use: "model", providerInstanceId: "grok", model: "grok-build" }] },
@@ -260,16 +245,16 @@ describe("the compact catalog orchestrator_capabilities returned on 2026-11-09, 
     [...String(error["message"]).matchAll(/\[([a-z-]+)\]/g)].map((match) => match[1]!);
 
   it("saves and resolves select values and booleans", async () => {
-    const app = host();
+    const app = modelChoices();
     const catalog = captured();
     ok(
-      await app.call("models.write", "mutation", {
+      await app.call("models.write", {
         catalog,
         expectedRevision: 0,
         set: [{ role: "interrogate reviewers", entries: [sol({ reasoningEffort: "ultra" }), opus({ effort: "xhigh", fastMode: false })] }],
       }),
     );
-    const resolution = ok(await app.call("models.resolve", "query", { catalog, roles: ["interrogate reviewers"] }));
+    const resolution = ok(await app.call("models.resolve", { catalog, roles: ["interrogate reviewers"] }));
     assert.equal(resolution["ok"], true);
     assert.deepEqual(roleOf(resolution, "interrogate reviewers")["delegates"].map((d: Json) => d["target"]), [
       { providerInstanceId: "codex", model: "gpt-6.1-sol", options: { reasoningEffort: "ultra" } },
@@ -279,7 +264,7 @@ describe("the compact catalog orchestrator_capabilities returned on 2026-11-09, 
 
   it("rejects disabled providers and values a model does not offer", async () => {
     const error = failure(
-      await host().call("models.write", "mutation", {
+      await modelChoices().call("models.write", {
         catalog: captured(),
         set: [
           { role: "bug-fix", entries: [{ use: "model", providerInstanceId: "grok", model: "grok-build" }] },
@@ -300,20 +285,20 @@ describe("the compact catalog orchestrator_capabilities returned on 2026-11-09, 
   it("rejects an option that declares neither form", async () => {
     const catalog = captured();
     claudeOf(catalog)["models"][0]["options"].push({ id: "mystery" });
-    const error = failure(await host().call("models.resolve", "query", { catalog }));
+    const error = failure(await modelChoices().call("models.resolve", { catalog }));
     assert.deepEqual(problemCodes(error), ["catalog-invalid"]);
   });
 
   it("resolves a saved model the short list omitted, without reporting it stale", async () => {
-    const app = host();
+    const app = modelChoices();
     ok(
-      await app.call("models.write", "mutation", {
+      await app.call("models.write", {
         catalog: withFable51Listed(),
         expectedRevision: 0,
         set: [{ role: "feature, refactoring", entries: [fable51] }],
       }),
     );
-    const resolution = ok(await app.call("models.resolve", "query", { catalog: captured(), roles: ["feature, refactoring"] }));
+    const resolution = ok(await app.call("models.resolve", { catalog: captured(), roles: ["feature, refactoring"] }));
     assert.equal(resolution["ok"], true);
     assert.deepEqual(roleOf(resolution, "feature, refactoring")["delegates"][0]["target"], {
       providerInstanceId: "claudeAgent",
@@ -321,15 +306,15 @@ describe("the compact catalog orchestrator_capabilities returned on 2026-11-09, 
       options: { effort: "xhigh" },
     });
     const written = ok(
-      await app.call("models.write", "mutation", { catalog: captured(), set: [{ role: "bug-fix", entries: [opus()] }] }),
+      await app.call("models.write", { catalog: captured(), set: [{ role: "bug-fix", entries: [opus()] }] }),
     );
     assert.deepEqual(written["staleInScope"], []);
   });
 
   it("marks a saved model invalid when the provider's list is complete", async () => {
-    const app = host();
+    const app = modelChoices();
     ok(
-      await app.call("models.write", "mutation", {
+      await app.call("models.write", {
         catalog: withFable51Listed(),
         expectedRevision: 0,
         set: [{ role: "feature, refactoring", entries: [fable51] }],
@@ -337,14 +322,14 @@ describe("the compact catalog orchestrator_capabilities returned on 2026-11-09, 
     );
     const catalog = captured();
     delete claudeOf(catalog)["omittedModels"];
-    const resolution = ok(await app.call("models.resolve", "query", { catalog, roles: ["feature, refactoring"] }));
+    const resolution = ok(await app.call("models.resolve", { catalog, roles: ["feature, refactoring"] }));
     assert.equal(resolution["ok"], false);
     assert.equal(roleOf(resolution, "feature, refactoring")["problems"][0]["code"], "model-missing");
   });
 
   it("rejects writing an omitted model and says how to list it", async () => {
     const error = failure(
-      await host().call("models.write", "mutation", {
+      await modelChoices().call("models.write", {
         catalog: captured(),
         set: [{ role: "feature, refactoring", entries: [fable51] }],
       }),
@@ -424,12 +409,8 @@ describe("project overrides", () => {
       }),
     );
     assert.equal(saved["project"], "github.com/acme/web");
-    const rows = app.db.prepare("SELECT scope_key, project, document FROM model_config_scopes").all();
-    assert.deepEqual(
-      rows.map((row) => row["scope_key"]),
-      ["project:github.com/acme/web"],
-    );
-    assert.equal(JSON.stringify(rows).includes("ghp_secret123"), false);
+    assert.deepEqual(Object.keys(app.scopes()), ["project:github.com/acme/web"]);
+    assert.equal(readFileSync(app.file, "utf8").includes("ghp_secret123"), false);
   });
 
   it("keeps remotes on different non-default ports of one host apart, for reads and writes", async () => {
@@ -495,7 +476,7 @@ describe("project overrides", () => {
     assert.equal(saved["project"], "//git.example.com:8443/team/repo");
     const noPath = ok(await write({ project: "https://ci-user:PATHLESS@host.example", set: [{ role: "bug-fix", entries: [inherit] }] }));
     assert.equal(noPath["project"], "host.example");
-    const stored = JSON.stringify(app.db.prepare("SELECT * FROM model_config_scopes").all());
+    const stored = readFileSync(app.file, "utf8");
     for (const secret of ["ci-user", "glpat-SECRET", "QUERYSECRET", "FRAGMENT", "PATHLESS", "private_token"]) {
       assert.equal(stored.includes(secret), false, `${secret} is not stored`);
     }
@@ -559,7 +540,7 @@ describe("project overrides", () => {
     assert.equal(untouched["revision"], other["scope"]["revision"]);
     assert.deepEqual(untouched["roles"], other["scope"]["roles"]);
     assert.deepEqual(
-      app.db.prepare("SELECT scope_key FROM model_config_scopes").all().map((row) => row["scope_key"]),
+      Object.keys(app.scopes()),
       ["project:git.example.com/2222/team/repo"],
     );
   });
@@ -634,7 +615,7 @@ describe("project overrides", () => {
         assert.deepEqual(untouched["projectScope"], others.get(otherKey), remote);
       }
       assert.deepEqual(
-        app.db.prepare("SELECT scope_key FROM model_config_scopes ORDER BY scope_key").all().map((row) => row["scope_key"]),
+        Object.keys(app.scopes()).sort(),
         distinct.map(([otherKey]) => `project:${otherKey}`).sort(),
       );
     }
@@ -649,7 +630,7 @@ describe("project overrides", () => {
         assert.equal(failure(await read({ project: remote }))["code"], "model-config-rejected", remote);
       }
     }
-    assert.deepEqual(app.db.prepare("SELECT * FROM model_config_scopes").all(), []);
+    assert.deepEqual(app.scopes(), {});
 
     for (const [remote, key] of [
       ["ssh://git@git.example.com:1/team/repo.git", "//git.example.com:1/team/repo"],
@@ -676,7 +657,7 @@ describe("project overrides", () => {
       const error = failure(await write({ project: remote, set: [{ role: "bug-fix", entries: [inherit] }] }));
       assert.match(String(error["message"]), /\[project-invalid\] This value's key would change when passed back/, remote);
     }
-    assert.deepEqual(app.db.prepare("SELECT * FROM model_config_scopes").all(), []);
+    assert.deepEqual(app.scopes(), {});
   });
 });
 
@@ -875,19 +856,10 @@ describe("validation against the caller's catalog", () => {
     assert.deepEqual(codes(error), ["catalog-invalid"]);
   });
 
-  it("rejects structurally malformed input at the tool boundary", async () => {
-    const { write, app } = setup();
-    const missingProviders = failure(await app.call("models.write", "mutation", { catalog: { models: [] } }));
-    assert.equal(missingProviders["_tag"], "HostInputInvalid");
-    const entriesNotArray = failure(await write({ set: [{ role: "bug-fix", entries: sol() }] }));
-    assert.equal(entriesNotArray["_tag"], "HostInputInvalid");
-    const flagAsString = failure(
-      await write({ catalog: { providers: [{ providerInstanceId: "codex", canRunChildTask: "yes", models: [] }] } }),
-    );
-    assert.equal(flagAsString["_tag"], "HostInputInvalid");
-    const emptyProject = failure(await write({ project: "   ", set: [{ role: "bug-fix", entries: [inherit] }] }));
-    assert.equal(emptyProject["code"], "model-config-rejected");
-    assert.deepEqual(codes(emptyProject), ["project-invalid"]);
+  it("rejects an empty project", async () => {
+    const error = failure(await setup().write({ project: "   ", set: [{ role: "bug-fix", entries: [inherit] }] }));
+    assert.equal(error["code"], "model-config-rejected");
+    assert.deepEqual(error["problems"].map((problem: Json) => problem["code"]), ["project-invalid"]);
   });
 });
 
@@ -1054,32 +1026,9 @@ describe("concurrency and storage", () => {
     assert.deepEqual(ok(await read())["global"]["roles"].map((role: Json) => role["role"]), ["hillclimb"]);
   });
 
-  it("continues revisions above those already stored when the revision migration is applied", async () => {
-    const db = new DatabaseSync(":memory:");
-    db.exec(readFileSync(join(appDir, "migrations", "0001_model_config.sql"), "utf8"));
-    db.prepare(
-      "INSERT INTO model_config_scopes (scope_key, project, document, revision, updated_at) VALUES ('global', NULL, ?, 5, 0)",
-    ).run(JSON.stringify({ version: 1, roles: { "bug-fix": [{ use: "inherit-parent" }] }, skillDelivery: {} }));
-    db.exec(readFileSync(join(appDir, "migrations", "0002_revision_clock.sql"), "utf8"));
-    const app = host(db);
-    const next = ok(
-      await app.call("models.write", "mutation", {
-        catalog: liveCatalog(),
-        project: "github.com/acme/web",
-        expectedRevision: 0,
-        set: [{ role: "bug-fix", entries: [inherit] }],
-      }),
-    );
-    assert.equal(next["scope"]["revision"], 6);
-  });
-
   it("refuses to use a stored document it cannot parse", async () => {
     const { app, resolve } = setup();
-    app.db
-      .prepare(
-        "INSERT INTO model_config_scopes (scope_key, project, document, revision, updated_at) VALUES ('global', NULL, ?, 1, 0)",
-      )
-      .run(JSON.stringify({ version: 1, roles: { "bug-fix": [{ use: "auto" }] }, skillDelivery: {} }));
+    app.putGlobal({ version: 1, roles: { "bug-fix": [{ use: "auto" }] }, skillDelivery: {} });
     const error = failure(await resolve());
     assert.equal(error["code"], "stored-config-corrupt");
   });
@@ -1107,11 +1056,7 @@ describe("concurrency and storage", () => {
       "hardest tasks": [migratedEntry],
     };
     for (const role of retired) storedRoles[role] = [{ use: "inherit-parent" }];
-    app.db
-      .prepare(
-        "INSERT INTO model_config_scopes (scope_key, project, document, revision, updated_at) VALUES ('global', NULL, ?, 1, 0)",
-      )
-      .run(JSON.stringify({ version: 1, budget: "large", roles: storedRoles, skillDelivery: {} }));
+    app.putGlobal({ version: 1, budget: "large", roles: storedRoles, skillDelivery: {} });
 
     const saved = ok(await read());
     assert.equal(saved["configured"], true);
@@ -1134,24 +1079,17 @@ describe("concurrency and storage", () => {
     assert.equal(failure(await resolve({ roles: ["hardest tasks"] }))["code"], "model-config-rejected");
 
     ok(await write({ expectedRevision: 1, set: [{ role: "perf-issue", entries: [inherit] }] }));
-    const row = app.db
-      .prepare("SELECT document FROM model_config_scopes WHERE scope_key = 'global'")
-      .get() as { document: string };
-    const rewritten = JSON.parse(row.document) as { roles: Record<string, unknown> };
+    const rewritten = app.scopes()["global"]!.config as { roles: Record<string, unknown> };
     assert.deepEqual(Object.keys(rewritten.roles), ["bug-fix", "perf-issue", "escalation"]);
 
-    app.db
-      .prepare("UPDATE model_config_scopes SET document = ? WHERE scope_key = 'global'")
-      .run(
-        JSON.stringify({
+    app.putGlobal({
           version: 1,
           roles: {
             "hardest tasks": [{ use: "inherit-parent" }],
             escalation: [migratedEntry],
           },
           skillDelivery: {},
-        }),
-      );
+        });
     assert.deepEqual(ok(await read())["global"]["roles"], [
       {
         role: "escalation",
@@ -1159,9 +1097,7 @@ describe("concurrency and storage", () => {
       },
     ]);
 
-    app.db
-      .prepare("UPDATE model_config_scopes SET document = ? WHERE scope_key = 'global'")
-      .run(JSON.stringify({ version: 1, roles: { "not-a-role": [{ use: "inherit-parent" }] }, skillDelivery: {} }));
+    app.putGlobal({ version: 1, roles: { "not-a-role": [{ use: "inherit-parent" }] }, skillDelivery: {} });
     assert.equal(failure(await read())["code"], "stored-config-corrupt");
   });
 });
@@ -1237,7 +1173,7 @@ describe("effort stepping", () => {
   });
 
   it("follows sparse and capped catalog ladders and leaves unlisted models untouched", async () => {
-    const app = host();
+    const app = modelChoices();
     const catalog = compactCatalog();
     catalog["providers"].push({
       providerInstanceId: "antigravityTest",
@@ -1250,7 +1186,7 @@ describe("effort stepping", () => {
       options: [{ id: "effort", values: ["low", "medium", "high", "xhigh"] }],
     });
     ok(
-      await app.call("models.write", "mutation", {
+      await app.call("models.write", {
         catalog: withUnlisted,
         expectedRevision: 0,
         set: [
@@ -1294,12 +1230,12 @@ describe("effort stepping", () => {
       }),
     );
 
-    const down = ok(await app.call("models.resolve", "query", { catalog, roles: ["bug-fix", "perf-issue", "hillclimb"], effortStep: -1 }));
+    const down = ok(await app.call("models.resolve", { catalog, roles: ["bug-fix", "perf-issue", "hillclimb"], effortStep: -1 }));
     assert.deepEqual(roleOf(down, "bug-fix")["delegates"][0]["target"]["options"], { variant: "low" });
     assert.deepEqual(roleOf(down, "perf-issue")["delegates"][0]["target"]["options"], { thought_level: "medium" });
     assert.deepEqual(roleOf(down, "hillclimb")["delegates"][0]["target"]["options"], { effort: "high" });
 
-    const up = ok(await app.call("models.resolve", "query", { catalog, roles: ["bug-fix", "perf-issue"], effortStep: 1 }));
+    const up = ok(await app.call("models.resolve", { catalog, roles: ["bug-fix", "perf-issue"], effortStep: 1 }));
     assert.deepEqual(roleOf(up, "bug-fix")["delegates"][0]["target"]["options"], { variant: "high" });
     assert.deepEqual(roleOf(up, "perf-issue")["delegates"][0]["target"]["options"], { thought_level: "high" });
   });

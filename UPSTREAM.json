@@ -12,16 +12,16 @@
   "adaptedFrom": {
     "repository": "https://github.com/uzairansaruzi/p3-stack",
     "commit": "09909ebb5c0125e27fad3e57d96b81e832696d69",
-    "note": "p3-stack's T3 Code port of pstack at the commit above; this app has synced from pstack directly since."
+    "note": "p3-stack's T3 Code port of pstack at the commit above; this repository has synced from pstack directly since."
   },
   "pathMap": {
-    "skills/poteto-mode/": "app/skills/p3-mode/",
-    "skills/poteto-help/": "app/skills/p3-help/",
-    "skills/setup-pstack/": "app/skills/setup-p3/",
-    "skills/": "app/skills/",
-    "agents/poteto-agent.md": "app/skills/p3-agent/SKILL.md",
-    "agents/comment-sicko.md": "app/skills/no-comments/references/comment-sicko.md",
-    "LICENSE": "app/LICENSE"
+    "skills/poteto-mode/": "skills/p3-mode/",
+    "skills/poteto-help/": "skills/p3-help/",
+    "skills/setup-pstack/": "skills/setup-p3/",
+    "skills/": "skills/",
+    "agents/poteto-agent.md": "skills/p3-agent/SKILL.md",
+    "agents/comment-sicko.md": "skills/no-comments/references/comment-sicko.md",
+    "LICENSE": "LICENSE"
   },
   "rewrites": [
     [

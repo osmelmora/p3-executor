@@ -1,5 +1,5 @@
 /**
- * Installs p3 as skill directories on disk, instead of reading its skills from the Executor app.
+ * Installs the p3 skills into a skills directory on disk.
  *
  *   node scripts/install-local.ts                       # every skill, into ~/.claude/skills and ~/.agents/skills
  *   node scripts/install-local.ts --standalone          # only the skills that need no router and no delegation
@@ -8,7 +8,7 @@
  */
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { install, manifestName, planInstall, readManifest, select, uninstall } from "./local-target.ts";
+import { install, manifestName, planInstall, readManifest, select, uninstall } from "./skills.ts";
 
 const usage = `Usage: node scripts/install-local.ts [options]
 

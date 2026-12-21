@@ -11,6 +11,5 @@
     "exactOptionalPropertyTypes": false,
     "types": ["node"]
   },
-  "include": ["app/**/*.ts", "test/**/*.ts", "scripts/**/*.ts", "local/**/*.ts"],
-  "exclude": ["app/skills/**"]
+  "include": ["skills/p3-mode/scripts/**/*.ts", "test/**/*.ts", "scripts/**/*.ts"]
 }

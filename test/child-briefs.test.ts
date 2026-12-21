@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { auditBrief, type Brief, fileText, loadSkills, parentOwned, principleNames, templateBody, walkthroughBriefs } from "../scripts/child-briefs.ts";
+import { auditBrief, type Brief, fileText, parentOwned, principleNames, templateBody, walkthroughBriefs } from "../scripts/child-briefs.ts";
+import { parseSkills } from "../scripts/skills.ts";
 
 const partNames = (brief: Brief) => brief.parts.map((part) => (part.file === "SKILL.md" ? part.skill : `${part.skill}/${part.file}`));
 
-describe("briefs for a child with no Executor tools", async () => {
-  const skills = await loadSkills();
+describe("child briefs", () => {
+  const skills = parseSkills();
   const briefs = walkthroughBriefs(skills);
   const brief = (id: string) => briefs.find((entry) => entry.id === id)!;
 
@@ -78,7 +79,7 @@ describe("briefs for a child with no Executor tools", async () => {
     }
   });
 
-  it("catch the round-2 gap: a principle named inside a list, or one that is not bundled, that the brief does not paste", () => {
+  it("catch the round-2 gap: a principle named inside a list, or one that does not ship, that the brief does not paste", () => {
     assert.deepEqual(principleNames("per the **a** and **b** principle skills, and the **c**, **d**, and **e** principle skills"), [
       "principle-a",
       "principle-b",
@@ -107,8 +108,8 @@ describe("briefs for a child with no Executor tools", async () => {
   });
 });
 
-describe("the leaf contract", async () => {
-  const skills = await loadSkills();
+describe("the leaf contract", () => {
+  const skills = parseSkills();
   const agent = fileText(skills, "p3-agent");
   const mode = fileText(skills, "p3-mode");
   const workerRules = fileText(skills, "p3-mode", "worker.md");
@@ -130,7 +131,7 @@ describe("the leaf contract", async () => {
 
   it("is what p3-mode's Skill delivery tells the parent to open every leaf brief with, under every delivery mode", () => {
     assert.match(mode, /\*\*Leaf briefs\.\*\* Open with `worker\.md` and the text of the \*\*p3-agent\*\* skill\./);
-    assert.match(mode, /A leaf brief always carries text, whatever the child's provider, so it never needs Executor\./);
+    assert.match(mode, /A leaf brief always carries text, whatever the child's provider, so it never needs the skills root\./);
     assert.doesNotMatch(mode, /this file's Non-negotiables, Principles, Autonomy, Writing the reply, and Comments sections/);
   });
 });
