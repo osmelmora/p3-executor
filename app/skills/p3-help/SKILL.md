@@ -82,6 +82,7 @@ The default answer is `$p3`, which runs most of the others when its steps need t
 | Turn their own working habits into a personal mode skill | **automate-me** |
 | Turn what a finished task taught into skill edits | **reflect** |
 | Stop agents from repeating the same mistakes in this repo | **correct** |
+| Audit agent-facing prose, replace enforceable rules with code and checks, and prune the rest by blinded ablation | **no-prose** |
 | Build a page whose buttons wake a bot over a webhook | **make-bot-ui** |
 | Find their way around p3-stack | **p3-help** |
 
@@ -94,6 +95,7 @@ Close calls:
 - **interrogate** reviews the diff. **blast-radius** looks for breakage outside the diff and proves the one fact that makes the change safe.
 - **recall** rebuilds context across recent threads. **ketchup** covers only this thread since the user's last message. Resuming one specific thread, delegated task, or branch is the Session pickup playbook.
 - **figure-it-out** designs one rigorous run. The Autonomous run playbook drives one task to a finish condition.
+- **correct** starts from recurring agent mistakes and encodes fixes. **no-prose** audits existing docs, rules, and skills top-down and deletes prose that fails blinded ablation.
 
 **Not in p3-stack:** p3-stack has no orchestrate skill.
 

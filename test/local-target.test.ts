@@ -39,7 +39,7 @@ const lines = (pattern: RegExp, skip: (path: string) => boolean = () => false) =
 describe("local-install target", () => {
   it("renders every source skill plus the local p3 entry skill, changing only the files the overlay names", () => {
     assert.deepEqual(skillNames(local), [...skillNames(source), entrySkill].sort());
-    assert.equal(skillNames(local).length, 61);
+    assert.equal(skillNames(local).length, 62);
     const overlaid = new Set(overlay.map((replacement) => replacement.file));
     for (const file of source) {
       const rendered = text(local, file.path);
@@ -173,7 +173,7 @@ describe("local installer", () => {
       spawnSync(process.execPath, [join(root, "scripts", "install-local.ts"), "--dir", dest, ...args], { encoding: "utf8", env: { ...process.env, NODE_OPTIONS: "" } });
     const dry = run("--dry-run");
     assert.equal(dry.status, 0, dry.stderr);
-    assert.match(dry.stdout, /would install 61 skills, version [0-9a-f]{12}/);
+    assert.match(dry.stdout, /would install 62 skills, version [0-9a-f]{12}/);
     assert.deepEqual(readdirSync(dest), []);
 
     mkdirSync(join(dest, "unslop"));

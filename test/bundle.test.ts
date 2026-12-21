@@ -72,7 +72,7 @@ describe("deployable bundle", () => {
     };
     assert.equal(tested, pinned, "pnpm install has put the pinned apps in node_modules");
     assert.equal(manifest.appsVersion, tested, "the payload names the framework the tests ran on");
-    assert.equal(manifest.upstream.commit, "4d765844c6c93c170ea776e338068c78f9d56030");
+    assert.equal(manifest.upstream.commit, "6e5454d3122958dd6a90e7299668a37cf2440ec3");
     assert.equal(manifest.files.length, expected.length);
   });
 });

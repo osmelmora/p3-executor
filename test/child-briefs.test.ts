@@ -21,6 +21,7 @@ describe("briefs for a child with no Executor tools", async () => {
       "maintain-verification-skill",
       "make-bot-ui",
       "no-comments",
+      "no-prose",
       "p3-help",
       "p3-mode",
       "recall",

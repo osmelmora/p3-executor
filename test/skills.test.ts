@@ -31,7 +31,7 @@ describe("bundled skills", async () => {
 
   it("load through the framework's packaged-skill loader, one per skills/ directory", () => {
     assert.deepEqual([...names].sort(), [...skillDirs].sort());
-    assert.equal(catalog.length, 60);
+    assert.equal(catalog.length, 61);
     for (const required of ["p3-mode", "setup-p3", "p3-agent", "p3-help", "principle-prove-it-works", "reframe"]) {
       assert.ok(names.has(required), `${required} is bundled`);
     }

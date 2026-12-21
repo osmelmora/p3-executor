@@ -73,7 +73,7 @@ Deploying applies `migrations/0001_model_config.sql` and `migrations/0002_revisi
 **Check the deployment** in a new `execute`, with no delegation:
 
 - `tools.p3.models.read({})` returns `configured: false` and 10 roles on a new app.
-- `skills({ app: "p3" })` lists 60 skills.
+- `skills({ app: "p3" })` lists 61 skills.
 - `skills({ app: "p3", name: "p3-mode" })` reads the router.
 
 ## Change stored configuration
@@ -88,5 +88,5 @@ Deploying applies `migrations/0001_model_config.sql` and `migrations/0002_revisi
 - `pnpm verify` is green.
 - `pnpm check:bundle --list` shows only `app/` source, skills, migrations, `LICENSE`, and `NOTICE.md`.
 - `NOTICE.md` names the pinned upstream commit, and `LICENSE` matches upstream.
-- `node scripts/install-local.ts --dir <an empty scratch directory>` installs 61 skills.
+- `node scripts/install-local.ts --dir <an empty scratch directory>` installs 62 skills.
 - `wrapper/p3/SKILL.md` still parses as skill `p3` and reads `{app: "p3", name: "p3-mode"}`. Installing it is a copy into `~/.agents/skills/p3/` and `~/.claude/skills/p3/` (README, Install step 3).
