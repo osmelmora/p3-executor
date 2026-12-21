@@ -50,7 +50,7 @@ The model command is `local/models/` plus `app/lib/model-config.ts` and `app/lib
 
 ## Upgrade the `apps` framework
 
-Do this when Executor's `framework.release` (or `executor apps framework`) returns a version other than the pin.
+Do this when the app needs something a newer version adds, or when a deploy fails and names the `apps` version. A host that runs a newer version is not a reason by itself: Executor builds the app on the version `app/package.json` pins, so an older pin still deploys. `framework.release` (or `executor apps framework`) returns the version to upgrade to.
 
 1. Set the exact version in both `app/package.json` `dependencies.apps` and the root `package.json` `devDependencies.apps`. The bundle audit fails when they differ.
 2. `pnpm install`, then read the release's notes in the Executor `app-authoring` skill (`upgrades/<version>.md`, when one exists).
@@ -63,7 +63,7 @@ Use this path when you have a shell in this repository but not the Executor CLI 
 
 `node --import tsx scripts/deploy-payload.ts` writes `.dev/deploy/chunk-NN.json` (each under 60,000 characters, so it fits one `execute` program) and `manifest.json`. It replaces the whole directory, so run it after every change to `app/`, a framework bump included.
 
-1. In `execute`, discover the management app with `tools.search`, call `context.get({})` for the organization, and check that `framework.release` returns the pinned `apps` version, the same one as `appsVersion` in `manifest.json`. A different version means bumping it first (Upgrade the `apps` framework).
+1. In `execute`, discover the management app with `tools.search` and call `context.get({})` for the organization. The pin does not have to match `framework.release` (Upgrade the `apps` framework).
 2. Create the app from chunk 1: `appManagement.create({ path: { organization }, body: { name: "p3", files: <chunk-01> } })`. Chunk 1 holds `index.ts`, `package.json`, `lib/`, and `migrations/`.
 3. For each later chunk, one `execute`: read `appManagement.source`, then `appManagement.commit` with `expected: source.revision.commit` and the source files plus the chunk. A commit replaces the whole file list, so always include the files already saved. An entry with `append: true` is a later part of a file too large for one chunk: append its `content` to the saved file at that path instead of adding a file.
 4. Read the source once more and compare it with `manifest.json`: every path present, each `content.length` equal to its `chars`. Then `appManagement.deploy({ path: { organization, app }, body: { commit } })`.
