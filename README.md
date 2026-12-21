@@ -122,7 +122,7 @@ node scripts/install-local.ts --uninstall        # remove what an earlier instal
 
 | Selection | What you get | What it still needs |
 |---|---|---|
-| Full (default) | All 60 skills and a local `p3` entry skill. `$p3` works as it does with the app, and reads every skill from disk. The entry skill is a thin alias here: it only reads `p3-mode` from the folder beside it, so invoking `p3-mode` directly does the same thing. | Nothing. Model choices are saved in `~/.p3/models.json` by a command that ships inside the install. |
+| Full (default) | All 61 skills and a local `p3` entry skill. `$p3` works as it does with the app, and reads every skill from disk. The entry skill is a thin alias here: it only reads `p3-mode` from the folder beside it, so invoking `p3-mode` directly does the same thing. | Nothing. Model choices are saved in `~/.p3/models.json` by a command that ships inside the install. |
 | `--standalone` | The 42 skills that need no router, no model setup, and no delegation, such as `tdd`, `unslop`, `technical-writing`, `statechart`, `reframe`, `why`, `reflect`, and all 24 principles. `--list` prints them. | Nothing. |
 
 The installer replaces only directories it installed, which it records in `.p3-install.json` in the skills directory. If a skill directory of the same name already exists, it stops and writes nothing. That includes the Executor wrapper from Install step 3, because the full install brings its own `p3` entry skill. Remove the old directory, or pass `--force` to replace it. Do not keep both installs in one skills directory.
@@ -219,7 +219,7 @@ The tests load `app/index.ts` through `apps/host`'s `createAppHandler`, the same
 | `docs/` | no | Maintenance steps and the model-configuration reference. |
 | `.dev/` | no | Ignored scratch, such as the upstream checkout and deploy chunks. |
 
-Pins: upstream `cursor/plugins@4d765844c6c93c170ea776e338068c78f9d56030` (`pstack/`), framework `apps@0.0.1-beta.122`.
+Pins: upstream `cursor/plugins@6e5454d3122958dd6a90e7299668a37cf2440ec3` (`pstack/`), framework `apps@0.0.1-beta.122`.
 
 ## Credit
 

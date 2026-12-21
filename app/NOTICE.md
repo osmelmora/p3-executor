@@ -2,7 +2,7 @@
 
 This app bundles an adapted copy of pstack, by way of p3-stack.
 
-- Source: [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan ([poteto](https://x.com/poteto)) at cursor/plugins commit `4d765844c6c93c170ea776e338068c78f9d56030` (2026-12-03). The skills, principles, and language are hers.
+- Source: [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan ([poteto](https://x.com/poteto)) at cursor/plugins commit `6e5454d3122958dd6a90e7299668a37cf2440ec3` (2026-12-20). The skills, principles, and language are hers.
 - The T3 Code rewiring is Uzair Ansar's [p3-stack](https://github.com/uzairansaruzi/p3-stack) at commit `09909ebb5c0125e27fad3e57d96b81e832696d69` (2026-10-05, "skills: port pstack to T3 Code"), which ported pstack `4e5b1cf2cc`. Later pstack changes are merged here directly.
 - License: MIT. The upstream license is reproduced verbatim in `LICENSE`, and it covers the adapted skills in `skills/`.
 
