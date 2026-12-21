@@ -1,6 +1,6 @@
 /**
  * Port upstream pstack changes into the adapted copy with per-file three-way merges:
- * base = upstream at the pinned commit, ours = app/, theirs = upstream at the target commit.
+ * base = upstream at the pinned commit, ours = skills/, theirs = upstream at the target commit.
  * Both upstream sides get UPSTREAM.json's `rewrites` (poteto -> p3 names) before merging.
  *
  *   node --import tsx scripts/sync-upstream.ts <commit-or-ref> [--dry-run]
@@ -10,7 +10,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { root } from "./bundle.ts";
+import { root } from "./skills.ts";
 
 type Upstream = {
   repository: string;
@@ -128,7 +128,7 @@ for (const [label, list] of Object.entries(report)) {
 console.log(
   [
     "",
-    "Next: audit every merged and added file for local-install assumptions (README Maintaining section), then run pnpm verify.",
+    "Next: audit every merged and added file against the table in docs/MAINTAINING.md, then run pnpm verify.",
     report.conflicted.length > 0
       ? `Resolve the conflict markers, then record the pin with: node --import tsx scripts/sync-upstream.ts ${to} --record`
       : dryRun

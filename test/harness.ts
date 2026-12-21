@@ -1,90 +1,49 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, sep } from "node:path";
-import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { fileURLToPath } from "node:url";
-import { createAppHandler, hostContext } from "apps/host";
-import app from "../app/index.ts";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileStore } from "../skills/p3-mode/scripts/file-store.ts";
+import { readModels, resolveModels, writeModels, type ReadInput, type ResolveInput, type WriteInput } from "../skills/p3-mode/scripts/lib/service.ts";
 
-export const appDir = fileURLToPath(new URL("../app/", import.meta.url));
+export type Reply = { ok: true; value: unknown } | { ok: false; error: Record<string, unknown> };
+type StoredFile = { version: 1; clock: number; scopes: Record<string, { revision: number; updatedAt: number; config: unknown }> };
 
-const walk = (dir: string): string[] =>
-  readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    return statSync(path).isDirectory() ? walk(path) : [path];
-  });
-
-/** The deployable files as the host's build bridge hands them to app code: package-relative, outside ui/. */
-export const packagedFiles = (): { path: string; content: string }[] =>
-  walk(appDir)
-    .map((path) => ({ path: relative(appDir, path).split(sep).join("/"), content: readFileSync(path, "utf8") }))
-    .filter((file) => !file.path.startsWith("ui/"));
-
-/** A fresh SQLite database with the app's migrations applied in number order, as a deploy does. */
-export const migratedDatabase = (): DatabaseSync => {
-  const db = new DatabaseSync(":memory:");
-  const migrations = readdirSync(join(appDir, "migrations")).filter((name) => name.endsWith(".sql")).sort();
-  for (const name of migrations) db.exec(readFileSync(join(appDir, "migrations", name), "utf8"));
-  return db;
+const operations = {
+  "models.read": (store: ReturnType<typeof fileStore>, input: unknown) => readModels(store, input as ReadInput),
+  "models.write": (store: ReturnType<typeof fileStore>, input: unknown) => writeModels(store, input as WriteInput),
+  "models.resolve": (store: ReturnType<typeof fileStore>, input: unknown) => resolveModels(store, input as ResolveInput),
 };
+const throughJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
-let savepoints = 0;
-
-/** Durable Object SqlStorage over node:sqlite, the shape the host's data facet hands the framework. */
-const storageOver = (db: DatabaseSync) => ({
-  sql: {
-    exec(query: string, ...bindings: (string | number | null | ArrayBuffer)[]) {
-      const statement = db.prepare(query);
-      const params = bindings.map((value) =>
-        value instanceof ArrayBuffer ? new Uint8Array(value) : value,
-      ) as SQLInputValue[];
-      const returnsRows = statement.columns().length > 0;
-      const rows = returnsRows ? (statement.all(...params) as Record<string, string | number | null>[]) : [];
-      const written = returnsRows ? 0 : Number(statement.run(...params).changes);
-      return {
-        columnNames: statement.columns().map((column) => column.name),
-        rowsRead: rows.length,
-        rowsWritten: written,
-        toArray: () => rows,
-      };
-    },
-  },
-  transactionSync<T>(work: () => T): T {
-    const name = `sp${++savepoints}`;
-    db.exec(`SAVEPOINT ${name}`);
+/** The model operations over a fresh choices file, with input and output passed through JSON as the command does. */
+export const modelChoices = () => {
+  const file = join(mkdtempSync(join(tmpdir(), "p3-models-")), "models.json");
+  const store = fileStore(file);
+  const stored = (): StoredFile => {
     try {
-      const result = work();
-      db.exec(`RELEASE ${name}`);
-      return result;
+      return JSON.parse(readFileSync(file, "utf8")) as StoredFile;
     } catch (error) {
-      db.exec(`ROLLBACK TO ${name}`);
-      db.exec(`RELEASE ${name}`);
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return { version: 1, clock: 0, scopes: {} };
       throw error;
     }
-  },
-});
-
-export type HostReply = { ok: true; value: unknown } | { ok: false; error: Record<string, unknown> };
-
-/** One host request against the real app module through the framework's own handler. */
-export const host = (db: DatabaseSync = migratedDatabase()) => {
-  const handler = createAppHandler(app);
-  const files = packagedFiles();
-  const send = async (body: unknown): Promise<HostReply> => {
-    const response = await handler(
-      new Request("https://p3.app.local/", {
-        method: "POST",
-        body: JSON.stringify(body),
-        headers: { "content-type": "application/json" },
-      }),
-      { ...hostContext({ app: {} }), files, storage: storageOver(db) },
-    );
-    return (await response.json()) as HostReply;
   };
   return {
-    db,
-    send,
-    call: (tool: string, kind: "query" | "mutation", input: unknown) =>
-      send({ operation: "call", tool, kind, input }),
+    file,
+    /** The saved scopes, keyed as stored. */
+    scopes: () => stored().scopes,
+    /** Puts a global document in the file as an earlier version would have left it. */
+    putGlobal: (config: unknown) => {
+      const { clock, scopes } = stored();
+      const next: StoredFile = { version: 1, clock: Math.max(clock, 1), scopes: { ...scopes, global: { revision: 1, updatedAt: 0, config } } };
+      writeFileSync(file, JSON.stringify(next));
+    },
+    call: async (operation: keyof typeof operations, input: unknown): Promise<Reply> => {
+      try {
+        return { ok: true, value: throughJson(operations[operation](store, throughJson(input))) };
+      } catch (error) {
+        const failure = error as Error;
+        return { ok: false, error: { ...failure, message: failure.message } };
+      }
+    },
   };
 };
 
@@ -109,7 +68,7 @@ export interface CatalogFixture {
   [extra: string]: unknown;
 }
 
-/** The live catalog shape orchestrator_capabilities returned while this app was built, trimmed to what tests need. */
+/** The live catalog shape orchestrator_capabilities returned on 2026-10-10, trimmed to what tests need. */
 export const liveCatalog = (): CatalogFixture => ({
   parentThreadId: "thread:example",
   inheritedProviderInstanceId: "claudeAgent",
